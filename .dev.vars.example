@@ -1,0 +1,3 @@
+ROOT_API_KEY=replace-with-a-long-random-local-key
+INTERNAL_SIGNING_SECRET=replace-with-a-long-random-signing-secret
+PUBLIC_BASE_URL=http://localhost:8787

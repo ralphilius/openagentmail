@@ -1,0 +1,86 @@
+{
+  "name": "openagentmail",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "DEPLOYMENT_DOMAIN": "mail.example.com",
+    "DEFAULT_ORGANIZATION_ID": "org_default",
+    "DEFAULT_POD_ID": "00000000-0000-4000-8000-000000000000"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "openagentmail",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "EMAIL_BUCKET",
+      "bucket_name": "openagentmail-email"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MAILBOX",
+        "class_name": "Mailbox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Mailbox"]
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "EVENT_QUEUE",
+        "queue": "openagentmail-events"
+      },
+      {
+        "binding": "WEBHOOK_QUEUE",
+        "queue": "openagentmail-webhooks"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "openagentmail-events",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "retry_delay": 30
+      },
+      {
+        "queue": "openagentmail-webhooks",
+        "max_batch_size": 5,
+        "max_batch_timeout": 5,
+        "max_retries": 8,
+        "retry_delay": 60
+      },
+      {
+        "queue": "openagentmail-outbound-events",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "retry_delay": 60
+      }
+    ]
+  },
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "limits": {
+    "cpu_ms": 300000
+  }
+}
