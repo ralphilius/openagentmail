@@ -28,7 +28,7 @@ describe("outbound messages", () => {
     });
     expect(send.status).toBe(200);
     const sent = await send.json() as { message_id: string; thread_id: string };
-    expect(sent.message_id).toMatch(/^<.+@mail\.example\.com>$/);
+    expect(sent.message_id).toMatch(/^<.+@mail.example.com>$/);
 
     const stored = await SELF.fetch(`http://localhost/v0/inboxes/${inboxId}/messages/${encodeURIComponent(sent.message_id)}`, { headers: auth });
     expect(stored.status).toBe(200);

@@ -641,11 +641,18 @@ export default {
   async email(message: ForwardableEmailMessage, env: Env, ctx: ExecutionContext): Promise<void> {
     const inboxId = normalizeEmail(message.to);
     const inbox = await findInbox(env, inboxId);
-    if (!inbox) {
+    if (!inbox || inbox.status === "deactivated") {
+      if (env.FALLBACK_FORWARD_ADDRESS && message.canBeForwarded) {
+        try {
+          await message.forward(env.FALLBACK_FORWARD_ADDRESS);
+          return;
+        } catch (error) {
+          console.error("fallback forwarding failed", error);
+        }
+      }
       message.setReject("No such inbox");
       return;
     }
-    if (inbox.status === "deactivated") return;
 
     const raw = await new Response(message.raw).arrayBuffer();
     const digest = await sha256HexBytes(raw);
@@ -670,19 +677,23 @@ export default {
           if (body.delivery_id) await deliverWebhook(env, body.delivery_id);
         } else if (batch.queue.includes("outbound")) {
           const body = message.body as Record<string, unknown>;
-          const type = String(body.event_type ?? body.type ?? "message.delivered");
-          const providerId = String(body.message_id ?? body.messageId ?? "");
+          const payload = body.payload && typeof body.payload === "object" ? body.payload as Record<string, unknown> : body;
+          const metadata = body.metadata && typeof body.metadata === "object" ? body.metadata as Record<string, unknown> : {};
+          const type = String(body.type ?? body.event_type ?? "message.delivered");
+          const providerId = String(payload.messageId ?? payload.message_id ?? "");
           if (providerId) {
             const normalizedId = normalizeProviderMessageId(providerId, env.DEPLOYMENT_DOMAIN);
-            const index = await env.DB.prepare("SELECT inbox_id FROM outbound_index WHERE provider_message_id = ?").bind(normalizedId).first<{ inbox_id: string }>();
+            const index = await env.DB.prepare("SELECT inbox_id FROM outbound_index WHERE provider_message_id = ? OR provider_message_id = ?").bind(providerId, normalizedId).first<{ inbox_id: string }>();
             if (index) {
-              const eventType = type.includes("bounce") ? "message.bounced" : type.includes("complaint") ? "message.complained" : type.includes("reject") ? "message.rejected" : "message.delivered";
-              await mailbox(env, index.inbox_id).recordDelivery({
-                messageId: normalizedId,
-                eventType,
-                timestamp: typeof body.timestamp === "string" ? body.timestamp : nowIso(),
-                recipient: typeof body.recipient === "string" ? body.recipient : undefined,
-              });
+              const eventType = type.includes("bounce") || type.includes("failed") ? "message.bounced" : type.includes("complaint") ? "message.complained" : type.includes("reject") ? "message.rejected" : "message.delivered";
+              if (!type.includes("deferred")) {
+                await mailbox(env, index.inbox_id).recordDelivery({
+                  messageId: normalizedId,
+                  eventType,
+                  timestamp: typeof metadata.eventTimestamp === "string" ? metadata.eventTimestamp : nowIso(),
+                  recipient: typeof payload.recipient === "string" ? payload.recipient : undefined,
+                });
+              }
             }
           }
         } else if (batch.queue.includes("event")) {

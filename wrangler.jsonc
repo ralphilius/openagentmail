@@ -3,8 +3,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat"],
+  "account_id": "00000000000000000000000000000000",
+  "addresses": ["*@mail.example.com"],
   "vars": {
     "DEPLOYMENT_DOMAIN": "mail.example.com",
+    "PUBLIC_BASE_URL": "https://openagentmail.example.com",
+    "FALLBACK_FORWARD_ADDRESS": "fallback@example.com",
     "DEFAULT_ORGANIZATION_ID": "org_default",
     "DEFAULT_POD_ID": "00000000-0000-4000-8000-000000000000"
   },
