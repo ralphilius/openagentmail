@@ -2,25 +2,33 @@
 
 Cloudflare-native programmable email inboxes for AI agents.
 
-Source-available under the Elastic License 2.0. Not open source.
-
 ## Features
 
-- Create and manage API-key-authenticated inboxes
-- Receive email through Cloudflare Email Routing
-- Send and reply through Cloudflare Email Service
-- List messages and threads
-- Download raw messages and attachments through signed URLs
-- Emit events and signed webhooks
-- AgentMail-shaped `/v0` API subset
+- API-key-authenticated inboxes
+- Inbound email through Cloudflare Email Routing
+- Outbound email and replies through Cloudflare Email Service
+- Message and thread APIs
+- Signed raw-message and attachment downloads
+- Events and signed webhooks
+- AgentMail-compatible `/v0` API subset
 
-## Architecture
+## Deploy
 
-- Cloudflare Worker: HTTP API and email handlers
-- `ControlPlane` Durable Object: organizations, inboxes, API keys, events, webhooks
-- `Mailbox` Durable Objects: per-inbox messages, threads, and attachments
-- R2: raw MIME messages and attachment bytes
-- Queues: event, webhook, and outbound delivery processing
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ralphilius/openagentmail)
+
+The button deploys the Worker and supported resources. During setup, review variables and provide secrets. Afterward, configure Email Routing and enable Email Service.
+
+Manual deployment:
+
+```sh
+cp wrangler.jsonc wrangler.local.jsonc
+```
+
+Edit `wrangler.local.jsonc`, then run:
+
+```sh
+npm run deploy:local
+```
 
 ## Develop
 
@@ -30,7 +38,7 @@ cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
-Use long random values for the secrets in `.dev.vars`.
+Use long random values in `.dev.vars`.
 
 Verify:
 
@@ -39,36 +47,21 @@ npm test
 npm run typecheck
 ```
 
-## Deploy
+## AgentMail compatibility
 
-```sh
-cp wrangler.jsonc wrangler.local.jsonc
-```
-
-Edit `wrangler.local.jsonc` for your Cloudflare account, domain, public URL, and fallback address. Create the referenced R2 bucket and queues, upload `ROOT_API_KEY` and `INTERNAL_SIGNING_SECRET` as secrets, then run:
-
-```sh
-npm run deploy:local
-```
-
-Configure Email Routing to send matching mail to the Worker and enable Cloudflare Email Service for the domain.
-
-## AgentMail SDK
-
-The supported API subset works with the official AgentMail TypeScript SDK by changing `baseUrl`.
+OpenAgentMail implements an independent AgentMail-compatible subset. The official TypeScript SDK works with supported endpoints by changing `baseUrl`.
 
 ```sh
 ROOT_API_KEY=... npm run smoke:sdk
 ```
 
-Add `-- --live-send` to include real send and reply checks.
+Add `-- --live-send` for real send and reply checks.
 
 ## Current limits
 
-- Single organization per deployment
-- Single deployment domain
+- Single organization and deployment domain
 - No Pods, drafts, search, scheduled send, IMAP/SMTP, console, or custom customer domains
-- URL-backed attachments are not supported
+- No URL-backed attachments
 - Cloudflare Free plans restrict outbound recipients to verified addresses
 
 ## License
