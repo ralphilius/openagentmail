@@ -1,3 +1,4 @@
+import { controlPlaneDb } from "./control-plane-client";
 import { nowIso, parseJsonObject, randomToken, sha256Hex, timingSafeStringEqual } from "./utils";
 
 export type InboxRow = {
@@ -15,7 +16,7 @@ export type InboxRow = {
 };
 
 export async function ensureDefaultOrganization(env: Env): Promise<void> {
-  await env.DB.prepare(
+  await controlPlaneDb(env).prepare(
     "INSERT OR IGNORE INTO organizations (id, name, created_at) VALUES (?, ?, ?)",
   ).bind(env.DEFAULT_ORGANIZATION_ID, "Default Organization", nowIso()).run();
 }
@@ -33,13 +34,13 @@ export async function authenticate(request: Request, env: Env): Promise<{ organi
   }
 
   const keyHash = await sha256Hex(token);
-  const row = await env.DB.prepare(
+  const row = await controlPlaneDb(env).prepare(
     `SELECT organization_id FROM api_keys
      WHERE key_hash = ? AND revoked_at IS NULL`,
   ).bind(keyHash).first<{ organization_id: string }>();
 
   if (!row) return null;
-  await env.DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE key_hash = ?").bind(nowIso(), keyHash).run();
+  await controlPlaneDb(env).prepare("UPDATE api_keys SET last_used_at = ? WHERE key_hash = ?").bind(nowIso(), keyHash).run();
   return { organizationId: row.organization_id };
 }
 
@@ -60,13 +61,13 @@ export function serializeInbox(row: InboxRow, podId: string): Record<string, unk
 }
 
 export async function findInboxByClientId(env: Env, organizationId: string, clientId: string): Promise<InboxRow | null> {
-  return env.DB.prepare(
+  return controlPlaneDb(env).prepare(
     "SELECT * FROM inboxes WHERE organization_id = ? AND client_id = ?",
   ).bind(organizationId, clientId).first<InboxRow>();
 }
 
 export async function findInbox(env: Env, inboxId: string): Promise<InboxRow | null> {
-  return env.DB.prepare(
+  return controlPlaneDb(env).prepare(
     "SELECT * FROM inboxes WHERE inbox_id = ?",
   ).bind(inboxId.toLowerCase()).first<InboxRow>();
 }

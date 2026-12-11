@@ -12,14 +12,6 @@
     "DEFAULT_ORGANIZATION_ID": "org_default",
     "DEFAULT_POD_ID": "00000000-0000-4000-8000-000000000000"
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "openagentmail",
-      "database_id": "00000000-0000-4000-8000-000000000000",
-      "migrations_dir": "migrations"
-    }
-  ],
   "r2_buckets": [
     {
       "binding": "EMAIL_BUCKET",
@@ -31,13 +23,17 @@
       {
         "name": "MAILBOX",
         "class_name": "Mailbox"
+      },
+      {
+        "name": "CONTROL_PLANE",
+        "class_name": "ControlPlane"
       }
     ]
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["Mailbox"]
+      "new_sqlite_classes": ["Mailbox", "ControlPlane"]
     }
   ],
   "queues": {
@@ -83,8 +79,5 @@
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1
-  },
-  "limits": {
-    "cpu_ms": 300000
   }
 }

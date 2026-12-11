@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { createExecutionContext } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index";
+import { controlPlaneDb } from "../src/control-plane-client";
 
 const auth = { authorization: "Bearer test-root-key" };
 
@@ -38,9 +39,9 @@ describe("webhooks and events", () => {
     await worker.queue(batch as unknown as MessageBatch<unknown>, env);
     expect(acked).toBe(true);
 
-    const stored = await env.DB.prepare("SELECT event_id, event_type FROM events WHERE event_id = ?").bind(event.event_id).first<Record<string, unknown>>();
+    const stored = await controlPlaneDb(env).prepare("SELECT event_id, event_type FROM events WHERE event_id = ?").bind(event.event_id).first<Record<string, unknown>>();
     expect(stored?.event_type).toBe("message.received");
-    const delivery = await env.DB.prepare("SELECT webhook_id, event_id, status FROM webhook_deliveries WHERE event_id = ?").bind(event.event_id).first<Record<string, unknown>>();
+    const delivery = await controlPlaneDb(env).prepare("SELECT webhook_id, event_id, status FROM webhook_deliveries WHERE event_id = ?").bind(event.event_id).first<Record<string, unknown>>();
     expect(delivery).toMatchObject({ webhook_id: webhook.webhook_id, event_id: event.event_id, status: "pending" });
 
     const list = await worker.fetch(new Request("http://localhost/v0/events", { headers: auth }), env, createExecutionContext());

@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { authenticate, findInbox, findInboxByClientId, generateUsername, serializeInbox, type InboxRow } from "./control-plane";
+import { controlPlaneDb } from "./control-plane-client";
+import { ControlPlane } from "./control-plane-do";
 import { Mailbox, type OutboundAttachmentInput } from "./mailbox";
 import { asArray, buildRawMessage, normalizeProviderMessageId, parseOutboundAttachments } from "./outbound";
 import { apiError, isValidEmail, jsonResponse, normalizeEmail, nowIso, sha256HexBytes, hmacSha256Hex, hmacSha256Base64, randomToken } from "./utils";
@@ -8,7 +10,7 @@ type Variables = {
   organizationId: string;
 };
 
-export { Mailbox };
+export { ControlPlane, Mailbox };
 
 const app = new Hono<{ Variables: Variables }>();
 
@@ -169,7 +171,7 @@ async function sendPrepared(env: Env, prepared: PreparedSend, threading: { threa
     headers: prepared.headers,
     raw,
   });
-  await env.DB.prepare("INSERT OR IGNORE INTO outbound_index (provider_message_id, inbox_id, operation_id, created_at) VALUES (?, ?, ?, ?)")
+  await controlPlaneDb(env).prepare("INSERT OR IGNORE INTO outbound_index (provider_message_id, inbox_id, operation_id, created_at) VALUES (?, ?, ?, ?)")
     .bind(providerMessageId, prepared.inbox.inbox_id, operationId, timestamp).run();
   return jsonResponse({ message_id: providerMessageId, thread_id: threading.threadId });
 }
@@ -239,9 +241,9 @@ async function insertEventAndDeliveries(env: Env, event: Record<string, unknown>
   const eventType = String(event.event_type);
   const inboxId = eventInboxId(event);
   const now = nowIso();
-  await env.DB.prepare("INSERT OR IGNORE INTO events (event_id, organization_id, event_type, inbox_id, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+  await controlPlaneDb(env).prepare("INSERT OR IGNORE INTO events (event_id, organization_id, event_type, inbox_id, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(eventId, env.DEFAULT_ORGANIZATION_ID, eventType, inboxId, JSON.stringify(event), now).run();
-  const webhooks = await env.DB.prepare("SELECT * FROM webhooks WHERE organization_id = ? AND enabled = 1").bind(env.DEFAULT_ORGANIZATION_ID).all<Record<string, unknown>>();
+  const webhooks = await controlPlaneDb(env).prepare("SELECT * FROM webhooks WHERE organization_id = ? AND enabled = 1").bind(env.DEFAULT_ORGANIZATION_ID).all<Record<string, unknown>>();
   const matches = (webhooks.results ?? []).filter((webhook) => {
     const eventTypes = JSON.parse(String(webhook.event_types_json ?? "[]")) as string[];
     const inboxIds = webhook.inbox_ids_json ? JSON.parse(String(webhook.inbox_ids_json)) as string[] : null;
@@ -250,14 +252,14 @@ async function insertEventAndDeliveries(env: Env, event: Record<string, unknown>
   if (!matches.length) return;
   const deliveries = matches.map((webhook) => ({ delivery_id: crypto.randomUUID(), webhook_id: String(webhook.webhook_id) }));
   for (const delivery of deliveries) {
-    await env.DB.prepare("INSERT OR IGNORE INTO webhook_deliveries (delivery_id, webhook_id, event_id, status, attempts, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)")
+    await controlPlaneDb(env).prepare("INSERT OR IGNORE INTO webhook_deliveries (delivery_id, webhook_id, event_id, status, attempts, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)")
       .bind(delivery.delivery_id, delivery.webhook_id, eventId, "pending", now, now).run();
   }
   await env.WEBHOOK_QUEUE.sendBatch(deliveries.map((delivery) => ({ body: { delivery_id: delivery.delivery_id }, contentType: "json" as const })));
 }
 
 async function deliverWebhook(env: Env, deliveryId: string): Promise<"success" | "missing"> {
-  const row = await env.DB.prepare(`SELECT webhook_deliveries.*, webhooks.url, webhooks.secret, webhooks.custom_headers_json, events.payload_json
+  const row = await controlPlaneDb(env).prepare(`SELECT webhook_deliveries.*, webhooks.url, webhooks.secret, webhooks.custom_headers_json, events.payload_json
     FROM webhook_deliveries
     JOIN webhooks ON webhooks.webhook_id = webhook_deliveries.webhook_id
     JOIN events ON events.event_id = webhook_deliveries.event_id
@@ -282,12 +284,12 @@ async function deliverWebhook(env: Env, deliveryId: string): Promise<"success" |
     const response = await fetch(String(row.url), { method: "POST", headers, body: payload });
     const responseText = (await response.text()).slice(0, 4000);
     if (!response.ok) throw new Error(`webhook endpoint returned ${response.status}: ${responseText}`);
-    await env.DB.prepare("UPDATE webhook_deliveries SET status = 'success', attempts = attempts + 1, response_status = ?, response_body = ?, last_attempt_at = ?, updated_at = ? WHERE delivery_id = ?")
+    await controlPlaneDb(env).prepare("UPDATE webhook_deliveries SET status = 'success', attempts = attempts + 1, response_status = ?, response_body = ?, last_attempt_at = ?, updated_at = ? WHERE delivery_id = ?")
       .bind(response.status, responseText, now, now, deliveryId).run();
     return "success";
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 4000) : "delivery failed";
-    await env.DB.prepare("UPDATE webhook_deliveries SET status = 'failed', attempts = attempts + 1, last_error = ?, last_attempt_at = ?, updated_at = ? WHERE delivery_id = ?")
+    await controlPlaneDb(env).prepare("UPDATE webhook_deliveries SET status = 'failed', attempts = attempts + 1, last_error = ?, last_attempt_at = ?, updated_at = ? WHERE delivery_id = ?")
       .bind(message, now, now, deliveryId).run();
     throw error;
   }
@@ -298,7 +300,7 @@ app.get("/v0/inboxes", async (c) => {
   const organizationId = c.get("organizationId");
   const limit = Math.min(Number(c.req.query("limit") ?? 50) || 50, 100);
   const offset = Math.max(Number(c.req.query("page_token") ?? 0) || 0, 0);
-  const result = await env.DB.prepare(
+  const result = await controlPlaneDb(env).prepare(
     `SELECT * FROM inboxes WHERE organization_id = ?
      ORDER BY created_at DESC, inbox_id DESC LIMIT ? OFFSET ?`,
   ).bind(organizationId, limit + 1, offset).all<InboxRow>();
@@ -353,7 +355,7 @@ app.post("/v0/inboxes", async (c) => {
   }
 
   try {
-    await env.DB.prepare(
+    await controlPlaneDb(env).prepare(
       `INSERT INTO inboxes (
         inbox_id, organization_id, email, display_name, client_id, status,
         deactivate_at, signature_json, metadata_json, created_at, updated_at
@@ -550,7 +552,7 @@ app.post("/v0/webhooks", async (c) => {
   if (!eventTypes.length) return apiError(400, "missing_event_types", "event_types must contain at least one event type.");
   const clientId = typeof input.client_id === "string" ? input.client_id : undefined;
   if (clientId) {
-    const existing = await env.DB.prepare("SELECT * FROM webhooks WHERE organization_id = ? AND client_id = ?").bind(organizationId, clientId).first<Record<string, unknown>>();
+    const existing = await controlPlaneDb(env).prepare("SELECT * FROM webhooks WHERE organization_id = ? AND client_id = ?").bind(organizationId, clientId).first<Record<string, unknown>>();
     if (existing) return jsonResponse(serializeWebhook(existing, true));
   }
   const now = nowIso();
@@ -568,7 +570,7 @@ app.post("/v0/webhooks", async (c) => {
     created_at: now,
     updated_at: now,
   };
-  await env.DB.prepare(`INSERT INTO webhooks (webhook_id, organization_id, url, secret, event_types_json, inbox_ids_json, custom_headers_json, enabled, client_id, metadata_json, created_at, updated_at)
+  await controlPlaneDb(env).prepare(`INSERT INTO webhooks (webhook_id, organization_id, url, secret, event_types_json, inbox_ids_json, custom_headers_json, enabled, client_id, metadata_json, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(row.webhook_id, row.organization_id, row.url, row.secret, row.event_types_json, row.inbox_ids_json, row.custom_headers_json, row.enabled, row.client_id, row.metadata_json, row.created_at, row.updated_at).run();
   return jsonResponse(serializeWebhook(row as unknown as Record<string, unknown>, true), 201);
@@ -576,14 +578,14 @@ app.post("/v0/webhooks", async (c) => {
 
 app.get("/v0/webhooks", async (c) => {
   const env = c.env as Env;
-  const result = await env.DB.prepare("SELECT * FROM webhooks WHERE organization_id = ? ORDER BY created_at DESC").bind(c.get("organizationId")).all<Record<string, unknown>>();
+  const result = await controlPlaneDb(env).prepare("SELECT * FROM webhooks WHERE organization_id = ? ORDER BY created_at DESC").bind(c.get("organizationId")).all<Record<string, unknown>>();
   const rows = result.results ?? [];
   return jsonResponse({ count: rows.length, webhooks: rows.map((row) => serializeWebhook(row)) });
 });
 
 app.get("/v0/webhooks/:webhook_id", async (c) => {
   const env = c.env as Env;
-  const row = await env.DB.prepare("SELECT * FROM webhooks WHERE organization_id = ? AND webhook_id = ?").bind(c.get("organizationId"), c.req.param("webhook_id")).first<Record<string, unknown>>();
+  const row = await controlPlaneDb(env).prepare("SELECT * FROM webhooks WHERE organization_id = ? AND webhook_id = ?").bind(c.get("organizationId"), c.req.param("webhook_id")).first<Record<string, unknown>>();
   if (!row) return apiError(404, "webhook_not_found", "The webhook does not exist.");
   return jsonResponse(serializeWebhook(row));
 });
@@ -591,7 +593,7 @@ app.get("/v0/webhooks/:webhook_id", async (c) => {
 app.patch("/v0/webhooks/:webhook_id", async (c) => {
   const env = c.env as Env;
   const organizationId = c.get("organizationId");
-  const existing = await env.DB.prepare("SELECT * FROM webhooks WHERE organization_id = ? AND webhook_id = ?").bind(organizationId, c.req.param("webhook_id")).first<Record<string, unknown>>();
+  const existing = await controlPlaneDb(env).prepare("SELECT * FROM webhooks WHERE organization_id = ? AND webhook_id = ?").bind(organizationId, c.req.param("webhook_id")).first<Record<string, unknown>>();
   if (!existing) return apiError(404, "webhook_not_found", "The webhook does not exist.");
   const input = await c.req.json() as Record<string, unknown>;
   const next = { ...existing };
@@ -601,15 +603,15 @@ app.patch("/v0/webhooks/:webhook_id", async (c) => {
   if (typeof input.enabled === "boolean") next.enabled = input.enabled ? 1 : 0;
   if (input.metadata && typeof input.metadata === "object") next.metadata_json = JSON.stringify(input.metadata);
   next.updated_at = nowIso();
-  await env.DB.prepare("UPDATE webhooks SET url = ?, event_types_json = ?, inbox_ids_json = ?, enabled = ?, metadata_json = ?, updated_at = ? WHERE webhook_id = ?")
+  await controlPlaneDb(env).prepare("UPDATE webhooks SET url = ?, event_types_json = ?, inbox_ids_json = ?, enabled = ?, metadata_json = ?, updated_at = ? WHERE webhook_id = ?")
     .bind(next.url, next.event_types_json, next.inbox_ids_json, next.enabled, next.metadata_json, next.updated_at, next.webhook_id).run();
   return jsonResponse(serializeWebhook(next));
 });
 
 app.delete("/v0/webhooks/:webhook_id", async (c) => {
   const env = c.env as Env;
-  await env.DB.prepare("DELETE FROM webhook_deliveries WHERE webhook_id = ?").bind(c.req.param("webhook_id")).run();
-  await env.DB.prepare("DELETE FROM webhooks WHERE organization_id = ? AND webhook_id = ?").bind(c.get("organizationId"), c.req.param("webhook_id")).run();
+  await controlPlaneDb(env).prepare("DELETE FROM webhook_deliveries WHERE webhook_id = ?").bind(c.req.param("webhook_id")).run();
+  await controlPlaneDb(env).prepare("DELETE FROM webhooks WHERE organization_id = ? AND webhook_id = ?").bind(c.get("organizationId"), c.req.param("webhook_id")).run();
   return jsonResponse({ success: true });
 });
 
@@ -617,14 +619,14 @@ app.get("/v0/events", async (c) => {
   const env = c.env as Env;
   const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 50) || 50, 1), 100);
   const offset = Math.max(Number(c.req.query("page_token") ?? 0) || 0, 0);
-  const result = await env.DB.prepare("SELECT * FROM events WHERE organization_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(c.get("organizationId"), limit + 1, offset).all<Record<string, unknown>>();
+  const result = await controlPlaneDb(env).prepare("SELECT * FROM events WHERE organization_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(c.get("organizationId"), limit + 1, offset).all<Record<string, unknown>>();
   const rows = (result.results ?? []).slice(0, limit);
   return jsonResponse({ count: rows.length, limit, ...((result.results?.length ?? 0) > limit ? { next_page_token: String(offset + limit) } : {}), events: rows.map((row) => JSON.parse(String(row.payload_json))) });
 });
 
 app.get("/v0/events/:event_id", async (c) => {
   const env = c.env as Env;
-  const row = await env.DB.prepare("SELECT payload_json FROM events WHERE organization_id = ? AND event_id = ?").bind(c.get("organizationId"), c.req.param("event_id")).first<Record<string, unknown>>();
+  const row = await controlPlaneDb(env).prepare("SELECT payload_json FROM events WHERE organization_id = ? AND event_id = ?").bind(c.get("organizationId"), c.req.param("event_id")).first<Record<string, unknown>>();
   if (!row) return apiError(404, "event_not_found", "The event does not exist.");
   return jsonResponse(JSON.parse(String(row.payload_json)));
 });
@@ -683,7 +685,7 @@ export default {
           const providerId = String(payload.messageId ?? payload.message_id ?? "");
           if (providerId) {
             const normalizedId = normalizeProviderMessageId(providerId, env.DEPLOYMENT_DOMAIN);
-            const index = await env.DB.prepare("SELECT inbox_id FROM outbound_index WHERE provider_message_id = ? OR provider_message_id = ?").bind(providerId, normalizedId).first<{ inbox_id: string }>();
+            const index = await controlPlaneDb(env).prepare("SELECT inbox_id FROM outbound_index WHERE provider_message_id = ? OR provider_message_id = ?").bind(providerId, normalizedId).first<{ inbox_id: string }>();
             if (index) {
               const eventType = type.includes("bounce") || type.includes("failed") ? "message.bounced" : type.includes("complaint") ? "message.complained" : type.includes("reject") ? "message.rejected" : "message.delivered";
               if (!type.includes("deferred")) {
