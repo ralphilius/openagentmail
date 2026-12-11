@@ -15,7 +15,7 @@ Cloudflare-native programmable email inboxes for AI agents.
 
 ## Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ralphilius/openagentmail)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ralphilius/onflare-mail)
 
 The button deploys the Worker and supported resources. During setup, review variables and provide secrets. Afterward, configure Email Routing and enable Email Service.
 
