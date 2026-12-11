@@ -12,8 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+    "smoke:sdk": "node scripts/smoke-agentmail-sdk.mjs"
   },
   "dependencies": {
     "hono": "4.13.23",

@@ -4,7 +4,7 @@ import { controlPlaneDb } from "./control-plane-client";
 import { ControlPlane } from "./control-plane-do";
 import { Mailbox, type OutboundAttachmentInput } from "./mailbox";
 import { asArray, buildRawMessage, normalizeProviderMessageId, parseOutboundAttachments } from "./outbound";
-import { apiError, isValidEmail, jsonResponse, normalizeEmail, nowIso, sha256HexBytes, hmacSha256Hex, hmacSha256Base64, randomToken } from "./utils";
+import { apiError, isValidEmail, jsonResponse, normalizeEmail, extractEmailAddress, nowIso, sha256HexBytes, hmacSha256Hex, hmacSha256Base64, randomToken } from "./utils";
 
 type Variables = {
   organizationId: string;
@@ -432,10 +432,11 @@ app.post("/v0/inboxes/:inbox_id/messages/:message_id/reply", async (c) => {
   const prepared = await parseSendRequest(c, inbox);
   if (prepared instanceof Response) return prepared;
   if (!prepared.to.length && !prepared.cc.length && !prepared.bcc.length) {
-    prepared.to = [String(original.from)];
+    prepared.to = [extractEmailAddress(String(original.from))];
     if (prepared.input.reply_all === true) {
       const others = [...(original.to as string[] | undefined ?? []), ...(original.cc as string[] | undefined ?? [])]
-        .filter((address) => !address.includes(inbox.email));
+        .map((address) => extractEmailAddress(address))
+        .filter((address) => address !== inbox.email);
       prepared.cc = [...new Set(others)];
     }
   }
@@ -647,6 +648,7 @@ export default {
       if (env.FALLBACK_FORWARD_ADDRESS && message.canBeForwarded) {
         try {
           await message.forward(env.FALLBACK_FORWARD_ADDRESS);
+          console.log(JSON.stringify({ event: "email_routing_fallback_forwarded", inbox_id: inboxId }));
           return;
         } catch (error) {
           console.error("fallback forwarding failed", error);

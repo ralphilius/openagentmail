@@ -72,5 +72,16 @@ describe("inbound email ingestion", () => {
     const get = await SELF.fetch(`http://localhost/v0/inboxes/${inboxId}/messages/${encodeURIComponent("<hello-1@example.org>")}`, { headers: auth });
     expect(get.status).toBe(200);
     expect((await get.json() as Record<string, unknown>).text).toBe("Hello there, agent.\n");
+
+    const reply = await SELF.fetch(`http://localhost/v0/inboxes/${inboxId}/messages/${encodeURIComponent("<hello-1@example.org>")}/reply`, {
+      method: "POST",
+      headers: { ...auth, "content-type": "application/json" },
+      body: JSON.stringify({ text: "Replying to the sender." }),
+    });
+    expect(reply.status).toBe(200);
+    const replied = await reply.json() as { message_id: string };
+    const storedReply = await SELF.fetch(`http://localhost/v0/inboxes/${inboxId}/messages/${encodeURIComponent(replied.message_id)}`, { headers: auth });
+    expect(storedReply.status).toBe(200);
+    expect((await storedReply.json() as Record<string, unknown>).to).toEqual(["sender@example.org"]);
   });
 });
