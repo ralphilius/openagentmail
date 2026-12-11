@@ -61,10 +61,28 @@ npm run typecheck
 
 ## AgentMail compatibility
 
-OpenAgentMail implements an independent AgentMail-compatible subset. The official TypeScript SDK works with supported endpoints by changing `baseUrl`.
+OpenAgentMail implements an independent AgentMail-compatible subset. Point the official TypeScript SDK at your deployment:
+
+```ts
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({
+  apiKey: "<api-key>",
+  baseUrl: "https://your-worker.workers.dev",
+});
+
+const inbox = await client.inboxes.create({ username: "my-agent" });
+await client.inboxes.messages.send(inbox.inboxId, {
+  to: ["user@example.com"],
+  subject: "Hello",
+  text: "Sent through OpenAgentMail.",
+});
+```
+
+Verify with the smoke test:
 
 ```sh
-ROOT_API_KEY=... npm run smoke:sdk
+OPENAGENTMAIL_BASE_URL=https://your-worker.workers.dev ROOT_API_KEY=... npm run smoke:sdk
 ```
 
 Add `-- --live-send` for real send and reply checks.
