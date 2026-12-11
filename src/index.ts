@@ -3,6 +3,7 @@ import { authenticate, findInbox, findInboxByClientId, generateUsername, seriali
 import { controlPlaneDb } from "./control-plane-client";
 import { ControlPlane } from "./control-plane-do";
 import { Mailbox, type OutboundAttachmentInput } from "./mailbox";
+import { handleMcpRequest } from "./mcp";
 import { asArray, buildRawMessage, normalizeProviderMessageId, parseOutboundAttachments } from "./outbound";
 import { apiError, isValidEmail, jsonResponse, normalizeEmail, extractEmailAddress, nowIso, sha256HexBytes, hmacSha256Hex, hmacSha256Base64, randomToken } from "./utils";
 
@@ -636,8 +637,23 @@ app.all("/v0/*", (c) => {
   return apiError(501, "unsupported_agentmail_operation", "This AgentMail operation is not implemented by OpenAgentMail.", "Use one of the documented supported endpoints.");
 });
 
+async function nestedApiCall(env: Env, ctx: ExecutionContext, authorization: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: unknown }> {
+  const headers = new Headers({ authorization });
+  if (init.body !== undefined) headers.set("content-type", "application/json");
+  const response = await app.fetch(new Request(`http://openagentmail.internal${path}`, {
+    method: init.method ?? "GET",
+    headers,
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  }), env, ctx);
+  const body = await response.json().catch(() => ({ error: "non_json_response" }));
+  return { status: response.status, body };
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (new URL(request.url).pathname === "/mcp") {
+      return handleMcpRequest(request, env, (path, init) => nestedApiCall(env, ctx, request.headers.get("authorization") ?? "", path, init));
+    }
     return app.fetch(request, env, ctx);
   },
 
