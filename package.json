@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "smoke:sdk": "node scripts/smoke-agentmail-sdk.mjs"
+    "smoke:sdk": "node scripts/smoke-agentmail-sdk.mjs",
+    "deploy:local": "wrangler deploy --config wrangler.local.jsonc"
   },
   "dependencies": {
     "hono": "4.13.23",
