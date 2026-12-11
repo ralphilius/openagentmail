@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onflare — chart of the deployment plane</title>
+<meta name="description" content="Onflare builds open, self-hostable developer tools. One system in service: OpenAgentMail, programmable email inboxes for AI agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f5f6f2;
+    --ocean: #e6eeeb;
+    --ocean-deep: #dae7e3;
+    --ink: #1d2b30;
+    --ink-soft: #40565e;
+    --graticule: #b9cdc9;
+    --cable: #d9481c;
+    --cable-text: #a8340f;
+    --cable-soft: rgba(217, 72, 28, .55);
+    --survey: #7d97a0;
+    --bathy: #c3d8d3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Archivo", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  ::selection { background: var(--cable); color: #fff; }
+
+  /* ================= the plate ================= */
+  .plate-wrap { padding: clamp(.6rem, 2vw, 2rem); }
+  .plate {
+    position: relative;
+    background:
+      radial-gradient(130% 100% at 30% 20%, var(--ocean) 40%, var(--ocean-deep) 100%);
+    border: 1px solid var(--ink-soft);
+    outline: 3px double rgba(29,43,48,.55);
+    outline-offset: 5px;
+    aspect-ratio: 1200 / 720;
+    min-height: 420px;
+    overflow: hidden;
+  }
+  .plate-scroll { position: absolute; inset: 0; }
+  .plate svg.chart { width: 100%; height: 100%; display: block; }
+
+  /* sea labels — italic serif, letterspaced, cartographic convention */
+  .sea-label {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-style: italic;
+    fill: var(--ink-soft);
+    opacity: .75;
+    letter-spacing: .45em;
+    text-transform: uppercase;
+  }
+  .station-label {
+    font-family: "Archivo", sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    fill: var(--ink);
+    letter-spacing: .04em;
+  }
+  .station-sub {
+    font-family: "Archivo", sans-serif;
+    font-weight: 400;
+    font-size: 10.5px;
+    fill: var(--ink-soft);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .cable-label {
+    font-family: "Archivo", sans-serif;
+    font-weight: 500;
+    font-size: 11px;
+    letter-spacing: .32em;
+    text-transform: uppercase;
+    fill: var(--cable-text);
+  }
+  .survey-label {
+    font-family: "Archivo", sans-serif;
+    font-weight: 500;
+    font-size: 10px;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    fill: var(--survey);
+  }
+
+  .grat line, .grat path { stroke: var(--graticule); stroke-width: .6; }
+  .grat text { font-family: "Archivo"; font-size: 9px; fill: var(--graticule); letter-spacing: .1em; }
+  .ticks line { stroke: var(--graticule); stroke-width: .7; }
+
+  .cable { fill: none; stroke: var(--cable); stroke-width: 2.4; stroke-linecap: round; }
+  .cable-underlay { fill: none; stroke: rgba(255,255,255,.65); stroke-width: 5; stroke-linecap: round; }
+  .survey-line { fill: none; stroke: var(--survey); stroke-width: 1.6; stroke-dasharray: 7 6; }
+  .pulse-line { fill: none; stroke: #ff8a5c; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 2 34; opacity: .9; }
+
+  .bathy { fill: none; stroke: var(--bathy); stroke-width: 1; }
+
+  .station { cursor: pointer; }
+  .station .core { fill: var(--cable); }
+  .station .ring { fill: none; stroke: var(--cable); stroke-width: 1.4; }
+  .station .halo { fill: transparent; }
+  .station:hover .ring, .station:focus-visible .ring, .station.active .ring { stroke-width: 3; }
+  .station:focus-visible { outline: none; }
+  .station:focus-visible .halo { fill: rgba(217,72,28,.16); }
+  .station.terminus .core { fill: var(--ink); }
+  .station.terminus .ring { stroke: var(--ink); }
+
+  /* ---- cartouche ---- */
+  .cartouche {
+    position: absolute;
+    left: clamp(10px, 2.4%, 30px);
+    bottom: clamp(10px, 3%, 30px);
+    max-width: 340px;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ink);
+    padding: 1rem 1.3rem 1.1rem;
+    z-index: 5;
+  }
+  .cartouche .chart-no {
+    font-size: 11px;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+  }
+  .cartouche h1 {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(1.7rem, 3.4vw, 2.5rem);
+    line-height: 1.02;
+    letter-spacing: .01em;
+    margin: .35rem 0 .3rem;
+    text-transform: uppercase;
+  }
+  .cartouche .of {
+    font-family: "Source Serif 4", serif;
+    font-style: italic;
+    font-size: .95rem;
+    color: var(--ink-soft);
+    margin: 0 0 .55rem;
+  }
+  .cartouche .pub {
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border-top: 1px solid var(--ink-soft);
+    padding-top: .45rem;
+    margin: 0;
+  }
+
+  /* ---- legend / inset ---- */
+  .inset {
+    position: absolute;
+    top: clamp(10px, 2.4%, 26px);
+    right: clamp(10px, 2.4%, 26px);
+    width: min(300px, 42%);
+    background: rgba(245, 246, 242, .94);
+    border: 1px solid var(--ink-soft);
+    padding: .85rem 1rem;
+    z-index: 5;
+    font-size: .86rem;
+  }
+  .inset h2 {
+    font-size: 11px;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 .55rem;
+    font-weight: 600;
+  }
+  .inset .lg-row { display: flex; align-items: center; gap: .6rem; margin: .28rem 0; }
+  .inset .swatch { flex: none; width: 30px; height: 0; border-top: 2.4px solid var(--cable); border-radius: 2px; }
+  .inset .swatch.dashed { border-top: 2px dashed var(--survey); }
+  .inset .st { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--cable); box-shadow: 0 0 0 2.5px rgba(217,72,28,.25); margin-left: 10px; margin-right: 1px; }
+  .inset p { margin: .4rem 0 0; color: var(--ink-soft); font-size: .82rem; }
+
+  .station-note h3 { margin: 0 0 .2rem; font-size: 1rem; }
+  .station-note .role { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: var(--cable-text); margin: 0 0 .45rem; font-weight: 600; }
+  .station-note p { color: var(--ink); font-size: .86rem; margin: 0 0 .5rem; }
+  .station-note button {
+    all: unset;
+    cursor: pointer;
+    font-size: .72rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .station-note button:hover, .station-note button:focus-visible { color: var(--cable-text); }
+
+  .coord {
+    position: absolute;
+    right: clamp(10px, 2.4%, 26px);
+    bottom: clamp(8px, 1.6%, 18px);
+    font-size: 10px;
+    letter-spacing: .18em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    z-index: 4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= below the plate: marginalia ================= */
+  .marginalia { max-width: 1060px; margin: 0 auto; padding: 3.5rem 1.4rem 5rem; }
+
+  .marginalia section { margin: 0 0 3.4rem; }
+  .sechead {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: .4rem;
+    margin-bottom: 1.4rem;
+  }
+  .sechead h2 {
+    font-family: "Source Serif 4", serif;
+    font-weight: 600;
+    font-size: 1.5rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin: 0;
+  }
+  .sechead .no { font-size: .8rem; color: var(--ink-soft); letter-spacing: .2em; }
+
+  .notes { counter-reset: note; max-width: 62ch; }
+  .notes li {
+    list-style: none;
+    margin: 0 0 1.1rem;
+    padding-left: 2.2rem;
+    position: relative;
+  }
+  .notes li::before {
+    counter-increment: note;
+    content: counter(note) ".";
+    position: absolute;
+    left: 0;
+    font-family: "Source Serif 4", serif;
+    font-weight: 600;
+  }
+  .notes strong { font-weight: 700; }
+
+  .spec {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .92rem;
+  }
+  .spec th, .spec td {
+    text-align: left;
+    padding: .5rem .8rem .5rem 0;
+    border-bottom: 1px solid rgba(29,43,48,.22);
+    vertical-align: top;
+  }
+  .spec td { max-width: 68ch; }
+  .spec th {
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: .72rem;
+    letter-spacing: .16em;
+    color: var(--ink-soft);
+    width: 13rem;
+  }
+  .spec tr:last-child th, .spec tr:last-child td { border-bottom: none; }
+
+  .chartlink {
+    display: inline-block;
+    margin-top: 1.6rem;
+    padding: .7rem 1.4rem;
+    border: 1.5px solid var(--cable-text);
+    color: var(--cable-text);
+    font-weight: 600;
+    font-size: .82rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .chartlink:hover, .chartlink:focus-visible { background: var(--cable-text); color: #fff; outline: none; }
+  a { color: var(--ink); text-underline-offset: .18em; }
+  a:hover, a:focus-visible { color: var(--cable-text); }
+
+  .pubblock {
+    border-top: 3px double var(--ink);
+    padding-top: 1.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 3rem;
+    font-size: .8rem;
+    color: var(--ink-soft);
+  }
+  .pubblock b { color: var(--ink); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; display: block; margin-bottom: .2rem; }
+
+  .panhint { display: none; }
+  @media (max-width: 760px) {
+    .panhint { display: block; }
+    .plate { aspect-ratio: auto; min-height: 0; overflow: visible; display: flex; flex-direction: column; }
+    .plate-scroll { position: relative; inset: auto; overflow-x: auto; overflow-y: hidden; }
+    .plate svg.chart { width: 900px; height: 540px; max-width: none; }
+    .cartouche, .inset { position: static; width: auto; max-width: none; margin: 0; border-left: none; border-right: none; border-bottom: none; }
+    .cartouche { box-shadow: none; border-top: 1px solid var(--ink-soft); }
+    .inset { border-top: 1px solid var(--ink-soft); background: var(--paper); }
+    .coord { display: none; }
+  }
+</style>
+</head>
+<body>
+<!--
+  THESIS: the umbrella is charted infrastructure — one system in service, more surveyed — drawn as a
+  submarine-cable planning chart, refusing the hero+features grid; the map is not decoration, it is
+  the honest topology of the product.
+  OWN-WORLD: TeleGeography/admiralty chart plate — pale ocean, hairline graticule, bathymetric
+  contours, signal-red cables, italic serif sea labels, engraved cartouche, double-rule neatline.
+  STORY: the visitor reads the cartouche (what onflare is), traces the in-service OpenAgentMail
+  system station by station, notes the dashed surveyed routes, and follows the chart's reference to
+  /mail. The legend states plainly: positions are diagrammatic, not geographic.
+  FIRST VIEWPORT: the full chart plate — graticule ocean, one lit trunk cable with branches, two
+  dashed surveys, cartouche bottom-left, legend inset top-right; the plate IS the viewport.
+  FORM: submarine cable cartography, position 4 of 7 in the grounded derivation, seed roll 47759
+  (draw: 7,1,4). Authored motion: one light pulse traversing the in-service system.
+  FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the
+  verdict, and DESIGN.md — PROTOTYPE NOTE: throwaway variant C of 3; contract recorded for evaluation.
+-->
+
+<div class="plate-wrap">
+  <figure class="plate" aria-label="Chart of the onflare deployment plane" role="group"
+          aria-describedby="chartdesc" style="margin:0">
+    <span id="chartdesc" hidden>Diagrammatic chart of the OpenAgentMail system topology: internet email reaches the deployment through email routing and the worker, landing at inboxes, messages and events, consumed by agents over REST and MCP and by webhook endpoints.</span>
+
+    <div class="plate-scroll">
+    <svg class="chart" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <!-- cable paths -->
+        <path id="cb-trunk"  d="M -20 432 C 120 428, 200 424, 300 418 S 440 402, 520 396" />
+        <path id="cb-north"  d="M 520 396 C 620 380, 660 300, 745 268 S 900 232, 985 226" />
+        <path id="cb-mid"    d="M 520 396 C 600 398, 668 410, 745 428" />
+        <path id="cb-south"  d="M 520 396 C 590 420, 640 500, 725 534 S 890 566, 985 560" />
+        <!-- surveyed -->
+        <path id="sv-1" d="M 1168 492 C 1100 486, 1046 480, 990 472" />
+        <path id="sv-2" d="M 500 640 C 570 618, 640 612, 705 622" />
+      </defs>
+
+      <!-- graticule -->
+      <g class="grat">
+        <line x1="100" y1="0" x2="100" y2="720"/><line x1="200" y1="0" x2="200" y2="720"/>
+        <line x1="300" y1="0" x2="300" y2="720"/><line x1="400" y1="0" x2="400" y2="720"/>
+        <line x1="500" y1="0" x2="500" y2="720"/><line x1="600" y1="0" x2="600" y2="720"/>
+        <line x1="700" y1="0" x2="700" y2="720"/><line x1="800" y1="0" x2="800" y2="720"/>
+        <line x1="900" y1="0" x2="900" y2="720"/><line x1="1000" y1="0" x2="1000" y2="720"/>
+        <line x1="1100" y1="0" x2="1100" y2="720"/>
+        <line x1="0" y1="90" x2="1200" y2="90"/><line x1="0" y1="180" x2="1200" y2="180"/>
+        <line x1="0" y1="270" x2="1200" y2="270"/><line x1="0" y1="360" x2="1200" y2="360"/>
+        <line x1="0" y1="450" x2="1200" y2="450"/><line x1="0" y1="540" x2="1200" y2="540"/>
+        <line x1="0" y1="630" x2="1200" y2="630"/>
+      </g>
+
+      <!-- bathymetric contours -->
+      <g class="bathy">
+        <path d="M 120 120 C 260 60, 420 110, 400 200 S 220 300, 140 240 S 60 160, 120 120 Z"/>
+        <path d="M 820 480 C 900 420, 1060 440, 1080 530 S 980 660, 860 620 S 780 520, 820 480 Z"/>
+        <path d="M 300 520 C 380 490, 470 520, 460 590 S 350 680, 280 640 S 240 550, 300 520 Z"/>
+      </g>
+
+      <!-- sea labels -->
+      <text class="sea-label" x="330" y="150" font-size="21">Deployment Sea</text>
+      <text class="sea-label" x="760" y="660" font-size="17">The Surveyed Reaches</text>
+      <text class="sea-label" x="90" y="330" font-size="13" transform="rotate(-90 90 330)" style="letter-spacing:.5em">Open Water</text>
+
+      <!-- compass rose -->
+      <g transform="translate(112,108)" opacity=".8">
+        <circle r="26" fill="none" stroke="#40565e" stroke-width="1"/>
+        <circle r="3" fill="#40565e"/>
+        <path d="M0 -26 L4 -6 L0 -10 L-4 -6 Z" fill="#40565e"/>
+        <path d="M0 26 L3 8 L0 12 L-3 8 Z" fill="#40565e" opacity=".55"/>
+        <path d="M-26 0 L-8 -3 L-12 0 L-8 3 Z" fill="#40565e" opacity=".55"/>
+        <path d="M26 0 L8 -3 L12 0 L8 3 Z" fill="#40565e" opacity=".55"/>
+        <text y="-32" text-anchor="middle" font-family="Source Serif 4" font-size="12" fill="#40565e" font-style="italic">N</text>
+      </g>
+
+      <!-- surveyed routes -->
+      <use href="#sv-1" class="survey-line"/>
+      <use href="#sv-2" class="survey-line"/>
+      <text class="survey-label" x="962" y="460">surveyed — undisclosed</text>
+      <text class="survey-label" x="534" y="602">surveyed — undisclosed</text>
+
+      <!-- in-service system: white underlay then cable -->
+      <g>
+        <use href="#cb-trunk" class="cable-underlay"/><use href="#cb-north" class="cable-underlay"/>
+        <use href="#cb-mid" class="cable-underlay"/><use href="#cb-south" class="cable-underlay"/>
+        <use href="#cb-trunk" class="cable"/><use href="#cb-north" class="cable"/>
+        <use href="#cb-mid" class="cable"/><use href="#cb-south" class="cable"/>
+        <!-- the one authored motion: light traversing the live system -->
+        <use href="#cb-trunk" class="pulse-line"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.1s" repeatCount="indefinite"/></use>
+        <use href="#cb-north" class="pulse-line"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.1s" repeatCount="indefinite" begin=".3s"/></use>
+        <use href="#cb-mid" class="pulse-line"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.1s" repeatCount="indefinite" begin=".55s"/></use>
+        <use href="#cb-south" class="pulse-line"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.1s" repeatCount="indefinite" begin=".8s"/></use>
+      </g>
+
+      <!-- cable name along the trunk -->
+      <text class="cable-label" dy="-9"><textPath href="#cb-north" startOffset="12%">OpenAgentMail System</textPath></text>
+
+      <!-- stations (positioned on the cables) -->
+      <g class="station terminus" data-station="internet" transform="translate(60,429)" tabindex="0" role="button" aria-label="Station: the internet">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="14" y="4">The Internet</text>
+        <text class="station-sub" x="14" y="17">where mail comes from</text>
+      </g>
+      <g class="station" data-station="routing" transform="translate(300,418)" tabindex="0" role="button" aria-label="Station: email routing">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="14" y="4">Email Routing</text>
+        <text class="station-sub" x="14" y="17">cloudflare, your account</text>
+      </g>
+      <g class="station" data-station="worker" transform="translate(520,396)" tabindex="0" role="button" aria-label="Station: the worker">
+        <circle class="halo" r="22"/><rect class="core" x="-5" y="-5" width="10" height="10"/><circle class="ring" r="10"/>
+        <text class="station-label" x="16" y="-8">The Worker</text>
+        <text class="station-sub" x="16" y="6">your deployment — you own it</text>
+      </g>
+      <g class="station" data-station="inboxes" transform="translate(745,268)" tabindex="0" role="button" aria-label="Station: inboxes">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="13" y="4">Inboxes</text>
+        <text class="station-sub" x="13" y="17">api-key authenticated</text>
+      </g>
+      <g class="station terminus" data-station="agents" transform="translate(985,226)" tabindex="0" role="button" aria-label="Station: agent clients">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="-14" y="4" text-anchor="end">Agent Clients</text>
+        <text class="station-sub" x="-14" y="17" text-anchor="end">rest api · mcp</text>
+      </g>
+      <g class="station terminus" data-station="messages" transform="translate(745,428)" tabindex="0" role="button" aria-label="Station: messages and threads">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="13" y="4">Messages &amp; Threads</text>
+        <text class="station-sub" x="13" y="17">signed raw + attachments</text>
+      </g>
+      <g class="station" data-station="events" transform="translate(725,534)" tabindex="0" role="button" aria-label="Station: events">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="13" y="4">Events</text>
+        <text class="station-sub" x="13" y="17">durable record</text>
+      </g>
+      <g class="station terminus" data-station="webhooks" transform="translate(985,560)" tabindex="0" role="button" aria-label="Station: webhook endpoints">
+        <circle class="halo" r="20"/><rect class="core" x="-4.5" y="-4.5" width="9" height="9"/><circle class="ring" r="9"/>
+        <text class="station-label" x="-14" y="4" text-anchor="end">Webhook Endpoints</text>
+        <text class="station-sub" x="-14" y="17" text-anchor="end">signed deliveries</text>
+      </g>
+    </svg>
+    </div>
+
+    <!-- cartouche -->
+    <div class="cartouche">
+      <div class="chart-no"><span>Chart No. 1</span><span>1st ed.</span></div>
+      <h1>Onflare</h1>
+      <p class="of">of the deployment plane, open and self-hostable developer tools</p>
+      <p class="pub">Published at onflare.dev<br>First edition — December 2025</p>
+    </div>
+
+    <!-- legend / station inset -->
+    <div class="inset" id="inset">
+      <div id="legendView">
+        <h2>Legend</h2>
+        <div class="lg-row"><span class="swatch"></span><span>system in service</span></div>
+        <div class="lg-row"><span class="swatch dashed"></span><span>surveyed — undisclosed</span></div>
+        <div class="lg-row"><span class="st"></span><span>station — select for notes</span></div>
+        <p>All depths and positions diagrammatic. One deployment is one operator's cloud account; nothing here claims a point of presence.</p>
+        <p class="panhint">On small screens the chart pans sideways — drag to explore, tap a station for its notes.</p>
+      </div>
+      <div id="stationView" hidden></div>
+    </div>
+
+    <div class="coord" id="coord" aria-hidden="true">grat ·· —</div>
+  </figure>
+</div>
+
+<div class="marginalia">
+
+  <section aria-labelledby="notes-h">
+    <div class="sechead"><span class="no">NOTES</span><h2 id="notes-h">On the series</h2></div>
+    <ol class="notes">
+      <li><strong>Ownership.</strong> Every onflare tool deploys onto your own cloud account. No service of ours sits in the path of your data. Leaving means deleting a deployment, not negotiating an export.</li>
+      <li><strong>Legibility.</strong> The source of every tool is available to read, audit, and modify under the Elastic License 2.0. Behavior that matters is discoverable in the code, not asserted in marketing.</li>
+      <li><strong>Compatibility.</strong> Where a workable interface already exists, the series implements it rather than inventing a parallel one. The mail system implements an independent subset of the AgentMail API; existing clients repoint with a new base URL.</li>
+      <li><strong>Audience.</strong> The series is built for developers whose software acts on their behalf — agents that read, reply, register, and report — and who prefer the infrastructure of that software to be theirs.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="sys-h">
+    <div class="sechead"><span class="no">IN SERVICE</span><h2 id="sys-h">The mail system</h2></div>
+    <table class="spec">
+      <tr><th scope="row">System</th><td>OpenAgentMail — programmable email inboxes for AI agents</td></tr>
+      <tr><th scope="row">Status</th><td>In service · v0.1.0 · Elastic License 2.0</td></tr>
+      <tr><th scope="row">Route</th><td>Internet mail → email routing → the worker → inboxes, messages, events → agents and webhook endpoints</td></tr>
+      <tr><th scope="row">Capabilities</th><td>API-key-authenticated inboxes; inbound through Cloudflare Email Routing; outbound and replies through Cloudflare Email Service; message and thread APIs; signed raw-message and attachment downloads; events and signed webhooks; remote MCP endpoint; AgentMail-compatible <code>/v0</code> subset</td></tr>
+      <tr><th scope="row">Deployment</th><td>One Cloudflare Worker plus email routing configuration, on your own account — deploy button in <a href="https://github.com/ralphilius/openagentmail">the repository</a>, or wrangler directly</td></tr>
+      <tr><th scope="row">Known shoals</th><td>Single organization and deployment domain; no drafts, search, IMAP/SMTP, or console interface yet; Cloudflare Free plans restrict outbound recipients to verified addresses</td></tr>
+    </table>
+    <a class="chartlink" href="/mail">Full documentation at onflare.dev/mail</a>
+  </section>
+
+  <section aria-labelledby="survey-h">
+    <div class="sechead"><span class="no">SURVEYED</span><h2 id="survey-h">Routes not yet in service</h2></div>
+    <ol class="notes">
+      <li>Agents need more than mailboxes. Further primitives are in development and are charted here as dashed survey lines: present in the plan, absent from the water.</li>
+      <li>No surveyed route carries a date. Each joins the chart in solid line — with its capabilities and its known shoals — when it ships.</li>
+    </ol>
+  </section>
+
+  <footer class="pubblock">
+    <div><b>Published by</b>Onflare — onflare.dev</div>
+    <div><b>Sources</b><a href="https://github.com/ralphilius/openagentmail">OpenAgentMail repository</a> · <a href="https://www.elastic.co/licensing/elastic-license">Elastic License 2.0</a> · <a href="https://agentmail.to">AgentMail API</a></div>
+    <div><b>Corrections</b>Positions diagrammatic, not geographic. Soundings omitted where no product exists.</div>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var NOTES = {
+    internet: ["The Internet", "origin", "Ordinary internet email. Your agents correspond with the existing network — no walled garden, no proprietary channel."],
+    routing: ["Email Routing", "ingress", "Cloudflare Email Routing on your own account receives inbound mail and hands it to the worker. Nothing passes through infrastructure operated by Onflare."],
+    worker: ["The Worker", "the deployment", "One Cloudflare Worker plus configuration, deployed by you, owned by you, readable end to end. This is the whole of the system; there is no other moving part."],
+    inboxes: ["Inboxes", "resource", "Programmable mailbox identities, each with its own address, authenticated by API keys. An agent sends from and receives into an inbox."],
+    agents: ["Agent Clients", "consumers", "Agents reach the system over the REST API or the remote MCP endpoint. The API implements an independent AgentMail-compatible /v0 subset, so existing clients repoint with a new base URL."],
+    messages: ["Messages & Threads", "resource", "Messages group into threads by their threading headers. Raw messages are preserved as received; downloads and attachments are signed."],
+    events: ["Events", "resource", "A durable record of what happened to messages, inboxes, and related resources — queryable, and the source for webhook deliveries."],
+    webhooks: ["Webhook Endpoints", "consumers", "HTTP destinations subscribed to selected events. Deliveries are signed so receivers can verify origin."]
+  };
+
+  var legendView = document.getElementById("legendView");
+  var stationView = document.getElementById("stationView");
+  var stations = Array.prototype.slice.call(document.querySelectorAll(".station"));
+  var active = null;
+
+  function showStation(key) {
+    var n = NOTES[key];
+    if (!n) return;
+    active && active.classList.remove("active");
+    active = document.querySelector('.station[data-station="' + key + '"]');
+    active && active.classList.add("active");
+    stationView.innerHTML =
+      '<div class="station-note">' +
+      '<p class="role">' + n[1] + '</p>' +
+      '<h3>' + n[0] + '</h3>' +
+      '<p>' + n[2] + '</p>' +
+      '<button type="button" id="backToLegend">← legend</button>' +
+      '</div>';
+    legendView.hidden = true;
+    stationView.hidden = false;
+    document.getElementById("backToLegend").addEventListener("click", showLegend);
+  }
+  function showLegend() {
+    active && active.classList.remove("active");
+    active = null;
+    stationView.hidden = true;
+    legendView.hidden = false;
+  }
+  stations.forEach(function (st) {
+    var key = st.getAttribute("data-station");
+    st.addEventListener("click", function () { showStation(key); });
+    st.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showStation(key); }
+    });
+  });
+
+  /* graticule reference readout — position on the chart grid, honestly labeled */
+  var plate = document.querySelector(".plate");
+  var coord = document.getElementById("coord");
+  plate.addEventListener("mousemove", function (e) {
+    var r = plate.getBoundingClientRect();
+    var x = Math.round(((e.clientX - r.left) / r.width) * 1200);
+    var y = Math.round(((e.clientY - r.top) / r.height) * 720);
+    var gx = String(Math.round(x / 100)).padStart(2, "0");
+    var gy = String(Math.round(y / 90)).padStart(2, "0");
+    coord.textContent = "grat " + gx + "·" + gy + " — diagrammatic";
+  });
+  plate.addEventListener("mouseleave", function () { coord.textContent = "grat ·· —"; });
+
+  /* reduced motion: no pulse traffic on the cables */
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    Array.prototype.forEach.call(document.querySelectorAll(".pulse-line"), function (el) { el.remove(); });
+  }
+
+  /* small screens: open the chart centered on the system junction, not the edge */
+  var scroller = document.querySelector(".plate-scroll");
+  if (scroller && window.matchMedia("(max-width: 760px)").matches) {
+    scroller.scrollLeft = 190;
+  }
+})();
+</script>
+<script src="/switcher.js"></script>
+</body>
+</html>

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onflare — Open, Self-Hostable Developer Tools</title>
+<meta name="description" content="Onflare builds open, self-hostable developer tools. First product: OpenAgentMail, programmable email inboxes for AI agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fff;
+    --ink: #111;
+    --dim: #555;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Courier Prime", "Courier New", ui-monospace, monospace;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  ::selection { background: var(--ink); color: var(--paper); }
+
+  .sheet {
+    max-width: 78ch;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+  }
+
+  /* ---- document header block ---- */
+  .dochead {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 3.2rem;
+  }
+  .dochead > div { white-space: pre; }
+  .dochead .right { text-align: right; }
+
+  h1 {
+    font-size: 1.35em;
+    font-weight: 700;
+    text-align: center;
+    margin: 0 0 .2em;
+    letter-spacing: .01em;
+  }
+  .subtitle {
+    text-align: center;
+    margin: 0 0 3rem;
+    font-size: 1em;
+  }
+
+  /* ---- memo furniture ---- */
+  .memo-section { margin: 0 0 2.6rem; }
+  .memo-section p { margin: 0 0 1.1em; text-align: left; text-wrap: pretty; }
+  .indent { padding-left: 3ch; }
+
+  h2 {
+    font-size: 1em;
+    font-weight: 700;
+    margin: 2.6em 0 1.2em;
+  }
+  h3 {
+    font-size: 1em;
+    font-weight: 700;
+    margin: 2em 0 1em;
+  }
+
+  a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: .18em;
+  }
+  a:hover, a:focus-visible { background: var(--ink); color: var(--paper); text-decoration: none; outline: none; }
+
+  .toc { margin: 0 0 2.8rem; }
+  .toc a { text-decoration: none; display: flex; align-items: baseline; gap: .6ch; }
+  .toc a:hover, .toc a:focus-visible { background: none; color: var(--ink); }
+  .toc a:hover .t, .toc a:focus-visible .t { background: var(--ink); color: var(--paper); }
+  .toc .leader { flex: 1; border-bottom: .12em dotted #999; margin: 0 .5ch; transform: translateY(-.3em); }
+  .toc .sub { padding-left: 4ch; }
+
+  ul.plain { list-style: none; padding-left: 3ch; margin: 0 0 1.1em; }
+  ul.plain li { margin: 0 0 .5em; }
+  ul.plain li::before { content: "- "; }
+
+  pre.art {
+    font: inherit;
+    margin: 0 0 1.6em;
+    overflow-x: auto;
+    line-height: 1.35;
+    font-size: .92em;
+  }
+  pre.code {
+    font: inherit;
+    margin: 0 0 1.6em;
+    padding: 0 0 0 3ch;
+    overflow-x: auto;
+    line-height: 1.4;
+    font-size: .92em;
+  }
+
+  .pagebreak {
+    display: flex;
+    justify-content: space-between;
+    color: var(--dim);
+    border-top: 1px solid #ddd;
+    margin: 3.4rem 0;
+    padding-top: .55rem;
+    font-size: .82em;
+  }
+
+  .refs dt { font-weight: 700; margin-top: 1.1em; }
+  .refs dd { overflow-wrap: anywhere; }
+  .refs dd { margin: 0; padding-left: 3ch; }
+
+  .colophon {
+    margin-top: 4rem;
+    padding-top: 1rem;
+    border-top: 1px solid #ddd;
+    color: var(--dim);
+    font-size: .82em;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 720px) {
+    body { font-size: 15px; }
+    .sheet { padding: 2.2rem 1rem 5rem; }
+    .dochead { font-size: .8em; }
+  }
+</style>
+</head>
+<body>
+<!--
+  THESIS: the umbrella is a published position, not a pitch — the page is the first document in a
+  self-published standards-style series, refusing the dev-tool hero+features arrangement entirely.
+  OWN-WORLD: white paper, black Courier Prime, 72ch measure, numbered clauses, dot-leader contents,
+  page-break footers, ASCII figures. No chrome, no color, no cards.
+  STORY: the visitor reads the position (own it, read it, stay compatible), meets OpenAgentMail as
+  the series' first product with honest limitations, and follows the normative reference to /mail.
+  FIRST VIEWPORT: document header block (series, date), centered title, status-of-this-memo, abstract;
+  the reader is already inside clause text before any scroll.
+  FORM: IETF memorandum, position 2 of 7 in the grounded derivation, seed roll 47759 (draw: 7,1,4).
+  FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the
+  verdict, and DESIGN.md — PROTOTYPE NOTE: this file is throwaway variant B of 3; the contract is
+  recorded so the winning variant can be evaluated against it.
+-->
+<div class="sheet">
+
+  <header class="dochead" aria-label="Document header">
+    <div>Onflare Series
+Document 1
+Category: Informational</div>
+    <div class="right">Onflare
+December 2025
+Expires: never</div>
+  </header>
+
+  <h1>Open, Self-Hostable Developer Tools</h1>
+  <p class="subtitle">Position and Products of Onflare</p>
+
+  <section class="memo-section" aria-labelledby="status">
+    <h2 id="status">Status of This Memo</h2>
+    <p class="indent">This document is the first in the Onflare series, which records the
+    positions and products of Onflare for the developers evaluating
+    them. Documents in this series are informational. They are not
+    standards-track publications and they specify no protocol.
+    Distribution of this memo is unlimited.</p>
+  </section>
+
+  <section class="memo-section" aria-labelledby="abstract">
+    <h2 id="abstract">Abstract</h2>
+    <p class="indent">Onflare builds open, self-hostable developer tools. Each tool is
+    deployed by its operator onto infrastructure the operator controls,
+    distributed as source-available code, and licensed so that it can be
+    read, audited, and modified. The first product in the series,
+    OpenAgentMail, provides programmable email inboxes for AI agents and
+    is described in Section 4. This memo states the position of the
+    series and catalogs its products.</p>
+  </section>
+
+  <nav class="toc" aria-label="Table of contents">
+    <a href="#s1"><span class="t">1. Introduction</span><span class="leader"></span><span>2</span></a>
+    <a href="#s2"><span class="t">2. Terminology</span><span class="leader"></span><span>2</span></a>
+    <a href="#s3"><span class="t">3. Position</span><span class="leader"></span><span>2</span></a>
+    <a href="#s4"><span class="t">4. Products</span><span class="leader"></span><span>3</span></a>
+    <a href="#s41" class="sub"><span class="t">4.1. OpenAgentMail</span><span class="leader"></span><span>3</span></a>
+    <a href="#s5"><span class="t">5. Future Work</span><span class="leader"></span><span>4</span></a>
+    <a href="#s6"><span class="t">6. Security Considerations</span><span class="leader"></span><span>4</span></a>
+    <a href="#s7"><span class="t">7. References</span><span class="leader"></span><span>4</span></a>
+  </nav>
+
+  <section class="memo-section" id="s1" aria-labelledby="h1">
+    <h2 id="h1">1. Introduction</h2>
+    <p class="indent">Software is increasingly written to act on behalf of its user: it
+    reads and replies to messages, registers for services, and carries
+    out work over hours or days without supervision. Programs of this
+    kind — agents — require the same infrastructural primitives that
+    people do: mailboxes, identities, credentials, and means of being
+    reached.</p>
+    <p class="indent">These primitives are available today predominantly as hosted
+    services: billed per seat or per unit, operated by third parties,
+    and opaque to inspection. Onflare exists to supply the alternative —
+    the same primitives as open tools, which an operator deploys onto
+    infrastructure under the operator's own control.</p>
+  </section>
+
+  <section class="memo-section" id="s2" aria-labelledby="h2">
+    <h2 id="h2">2. Terminology</h2>
+    <p class="indent">In this document, an <em>operator</em> is the person or organization
+    that deploys and controls a tool. A <em>deployment</em> is a running copy
+    of a tool under one operator's control. An <em>inbox</em> is a
+    programmable mailbox identity with its own email address; it is the
+    resource an agent sends from and receives into.</p>
+  </section>
+
+  <section class="memo-section" id="s3" aria-labelledby="h3">
+    <h2 id="h3">3. Position</h2>
+    <p class="indent">Three positions guide the series.</p>
+    <p class="indent"><strong>Ownership.</strong> A deployment runs on the operator's own cloud
+    account. No Onflare-operated service sits in the path of the
+    operator's data. Leaving is a matter of deleting a deployment, not
+    of negotiating an export.</p>
+    <p class="indent"><strong>Legibility.</strong> The source code of every tool is available to
+    read, audit, and modify under the Elastic License 2.0 [ELASTIC-2.0].
+    Behavior that matters should be discoverable in the code, not
+    asserted in marketing.</p>
+    <p class="indent"><strong>Compatibility.</strong> Where a workable interface already exists,
+    tools implement it rather than inventing a parallel one.
+    OpenAgentMail implements an independent subset of the AgentMail API
+    [AGENTMAIL], so existing clients can be pointed at a self-hosted
+    deployment unchanged.</p>
+  </section>
+
+  <div class="pagebreak" aria-hidden="true"><span>Onflare Series, Document 1</span><span>[Page 2]</span></div>
+
+  <section class="memo-section" id="s4" aria-labelledby="h4">
+    <h2 id="h4">4. Products</h2>
+    <p class="indent">The series currently contains one product. Further primitives are in
+    development and will be documented in this series as they become
+    available. This document does not announce them.</p>
+
+    <h3 id="s41">4.1. OpenAgentMail</h3>
+    <p class="indent">OpenAgentMail provides programmable email inboxes for AI agents. An
+    agent sends and receives ordinary Internet email through inboxes
+    created and controlled by the operator's deployment. The product is
+    documented at <a href="/mail">onflare.dev/mail</a> [ONFLARE-MAIL] and its source is
+    maintained at [REPO].</p>
+
+    <h3>4.1.1. Capabilities</h3>
+    <ul class="plain">
+      <li>API-key-authenticated inboxes</li>
+      <li>inbound email through Cloudflare Email Routing</li>
+      <li>outbound email and replies through Cloudflare Email Service</li>
+      <li>message and thread APIs</li>
+      <li>signed raw-message and attachment downloads</li>
+      <li>events and signed webhooks</li>
+      <li>a remote MCP endpoint, for agents that speak the Model Context Protocol</li>
+    </ul>
+
+    <h3>4.1.2. Compatibility</h3>
+    <p class="indent">An OpenAgentMail deployment implements the AgentMail <code>/v0</code> API
+    subset independently. A client written against the official SDK can
+    be repointed by changing its base URL:</p>
+    <pre class="code">const client = new AgentMailClient({
+  apiKey: "&lt;api-key&gt;",
+  baseUrl: "https://your-worker.workers.dev",
+});
+
+const inbox = await client.inboxes.create({ username: "my-agent" });
+await client.inboxes.messages.send(inbox.inboxId, {
+  to: ["user@example.com"],
+  subject: "Hello",
+  text: "Sent through OpenAgentMail.",
+});</pre>
+
+    <h3>4.1.3. Deployment</h3>
+    <p class="indent">A deployment is a Cloudflare Worker together with Email Routing
+    configuration, installed onto the operator's own Cloudflare account
+    through the deploy button in [REPO] or manually with wrangler. The
+    shape of a deployment:</p>
+    <pre class="art">                     internet email
+                           |
+                           v
++------------------------------------------------------+
+|            operator's cloudflare account             |
+|                                                      |
+|  email routing  --&gt;   worker  --+--&gt;  inboxes        |
+|                                 +--&gt;  messages       |
+|                                 +--&gt;  events         |
++---------------------------------|--------------------+
+                                  |
+                                  v
+               agents (REST api, remote MCP endpoint)
+               and signed webhook endpoints</pre>
+    <p class="indent">Once deployed, an agent connects over the API or over MCP:</p>
+    <pre class="code">claude mcp add --transport http openagentmail \
+  https://your-worker.workers.dev/mcp \
+  --header "Authorization: Bearer &lt;api-key&gt;"</pre>
+
+    <h3>4.1.4. Current Limitations</h3>
+    <p class="indent">The following limitations are present at the time of writing and are
+    stated here so that evaluations are made on fact:</p>
+    <ul class="plain">
+      <li>one organization and one deployment domain per deployment</li>
+      <li>no drafts, search, scheduled send, IMAP/SMTP, or console interface yet</li>
+      <li>no URL-backed attachments</li>
+      <li>on Cloudflare Free plans, outbound recipients are restricted to verified addresses</li>
+    </ul>
+  </section>
+
+  <div class="pagebreak" aria-hidden="true"><span>Onflare Series, Document 1</span><span>[Page 3]</span></div>
+
+  <section class="memo-section" id="s5" aria-labelledby="h5">
+    <h2 id="h5">5. Future Work</h2>
+    <p class="indent">Programs acting on their user's behalf need more than mailboxes.
+    Additional primitives are in development under the series and will
+    each be documented — with their capabilities and their limitations —
+    as they ship. Nothing in this section is a commitment of dates.</p>
+  </section>
+
+  <section class="memo-section" id="s6" aria-labelledby="h6">
+    <h2 id="h6">6. Security Considerations</h2>
+    <p class="indent">Because every deployment is operator-controlled, custody of
+    credentials and message data remains with the operator at all times.
+    API keys are bearer credentials and must be stored and rotated
+    accordingly. Webhook deliveries are signed so that receivers can
+    verify their origin. Raw messages are preserved as received, so that
+    behavior can be audited against exactly what was sent and delivered.</p>
+  </section>
+
+  <section class="memo-section" id="s7" aria-labelledby="h7">
+    <h2 id="h7">7. References</h2>
+    <dl class="refs">
+      <dt>[ONFLARE-MAIL]</dt>
+      <dd>Onflare, "OpenAgentMail", <a href="/mail">https://onflare.dev/mail</a></dd>
+      <dt>[REPO]</dt>
+      <dd>Onflare, "OpenAgentMail source repository", <a href="https://github.com/ralphilius/openagentmail">https://github.com/ralphilius/openagentmail</a></dd>
+      <dt>[ELASTIC-2.0]</dt>
+      <dd>Elastic, "Elastic License 2.0", <a href="https://www.elastic.co/licensing/elastic-license">https://www.elastic.co/licensing/elastic-license</a></dd>
+      <dt>[AGENTMAIL]</dt>
+      <dd>AgentMail, "AgentMail API", <a href="https://agentmail.to">https://agentmail.to</a></dd>
+      <dt>[CF-EMAIL]</dt>
+      <dd>Cloudflare, "Email Routing and Email Service documentation", <a href="https://developers.cloudflare.com/email-routing/">https://developers.cloudflare.com/email-routing/</a></dd>
+    </dl>
+  </section>
+
+  <section class="memo-section" aria-labelledby="ha">
+    <h2 id="ha">Author's Address</h2>
+    <p class="indent">Onflare<br>
+    <a href="https://onflare.dev">https://onflare.dev</a></p>
+  </section>
+
+  <div class="pagebreak" aria-hidden="true"><span>Onflare Series, Document 1</span><span>[Page 4]</span></div>
+
+  <footer class="colophon">
+    <span>onflare.dev — document 1 of the series</span>
+    <span>rendered in hypertext for the web; the series favors plaintext</span>
+  </footer>
+
+</div>
+<script src="/switcher.js"></script>
+</body>
+</html>
