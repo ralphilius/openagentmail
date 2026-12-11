@@ -31,6 +31,17 @@ Edit `wrangler.local.jsonc`, then run:
 npm run deploy:local
 ```
 
+## MCP
+
+The Worker exposes a bearer-authenticated Streamable HTTP endpoint at `/mcp`.
+
+Tools cover inboxes, messages, threads, replies, and events.
+
+```sh
+claude mcp add --transport http openagentmail https://your-worker.workers.dev/mcp \
+  --header "Authorization: Bearer <api-key>"
+```
+
 ## Develop
 
 ```sh
@@ -46,17 +57,6 @@ Verify:
 ```sh
 npm test
 npm run typecheck
-```
-
-## MCP
-
-The Worker exposes a bearer-authenticated Streamable HTTP endpoint at `/mcp`.
-
-Tools cover inboxes, messages, threads, replies, and events.
-
-```sh
-claude mcp add --transport http openagentmail https://your-worker.workers.dev/mcp \
-  --header "Authorization: Bearer <api-key>"
 ```
 
 ## AgentMail compatibility
