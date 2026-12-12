@@ -96,4 +96,4 @@ Add `-- --live-send` for real send and reply checks.
 
 ## License
 
-Elastic License 2.0. See [LICENSE](LICENSE).
+Business Source License 1.1. See [LICENSE](LICENSE).

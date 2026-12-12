@@ -28,7 +28,7 @@ Visitors arrive from HN/GitHub/search, scan fast, and judge credibility by speci
 
 ## Capabilities and Constraints
 
-- Onflare Mail facts available for copy: API-key-authenticated inboxes, inbound via Cloudflare Email Routing, outbound via Email Service, message/thread APIs, signed raw-message and attachment downloads, events and signed webhooks, remote MCP endpoint, AgentMail-compatible `/v0` subset, Elastic-2.0 license.
+- Onflare Mail facts available for copy: API-key-authenticated inboxes, inbound via Cloudflare Email Routing, outbound via Email Service, message/thread APIs, signed raw-message and attachment downloads, events and signed webhooks, remote MCP endpoint, AgentMail-compatible `/v0` subset, BUSL-1.1 license.
 - Confirmed limits (honest copy may use them): single org/deployment domain, no console yet, no IMAP/SMTP.
 - URL structure committed: onflare.dev (umbrella) → onflare.dev/mail (product) ; mail.onflare.dev redirects to /mail until a dashboard exists.
 - Undecided: future product names beyond mail; whether a newsletter/waitlist exists (do not fabricate signup forms with real backends — prototype may show intent only).
@@ -41,7 +41,7 @@ Visitors arrive from HN/GitHub/search, scan fast, and judge credibility by speci
 
 ## Evidence on Hand
 
-- Real: README with feature list and code samples, working Deploy-to-Cloudflare button, AgentMail SDK compatibility snippet, GLOSSARY.md terminology, Elastic-2.0 LICENSE.
+- Real: README with feature list and code samples, working Deploy-to-Cloudflare button, AgentMail SDK compatibility snippet, GLOSSARY.md terminology, BUSL-1.1 LICENSE.
 - Absent (never fabricate): customers, testimonials, pricing, benchmarks, usage metrics, team size.
 
 ## Product Principles
