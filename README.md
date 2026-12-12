@@ -96,4 +96,4 @@ Add `-- --live-send` for real send and reply checks.
 
 ## License
 
-Business Source License 1.1. See [LICENSE](LICENSE).
+Onflare Source License 1.0. See [LICENSE](LICENSE).
