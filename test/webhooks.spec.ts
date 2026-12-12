@@ -26,7 +26,7 @@ describe("webhooks and events", () => {
     };
     let acked = false;
     const batch = {
-      queue: "openagentmail-events",
+      queue: "onflare-mail-events",
       messages: [{
         id: "message-1",
         timestamp: new Date(),

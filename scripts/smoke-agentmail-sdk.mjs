@@ -1,6 +1,6 @@
 import { AgentMailClient } from "agentmail";
 
-const baseUrl = process.env.OPENAGENTMAIL_BASE_URL ?? "https://openagentmail.example.com";
+const baseUrl = process.env.OPENAGENTMAIL_BASE_URL ?? "https://onflare-mail.example.com";
 const apiKey = process.env.ROOT_API_KEY;
 const liveSend = process.argv.includes("--live-send");
 const recipient = process.env.SMOKE_RECIPIENT ?? "recipient@example.com";
@@ -37,7 +37,7 @@ let outbound;
 if (liveSend) {
   outbound = await client.inboxes.messages.send(created.inboxId, {
     to: [recipient],
-    subject: "OpenAgentMail SDK compatibility smoke",
+    subject: "Onflare Mail SDK compatibility smoke",
     text: "This message was sent through the official AgentMail TypeScript SDK compatibility smoke test.",
     attachments: [{
       filename: "sdk-smoke.txt",

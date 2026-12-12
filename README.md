@@ -1,4 +1,4 @@
-# OpenAgentMail
+# Onflare Mail
 
 Cloudflare-native programmable email inboxes for AI agents.
 
@@ -38,7 +38,7 @@ The Worker exposes a bearer-authenticated Streamable HTTP endpoint at `/mcp`.
 Tools cover inboxes, messages, threads, replies, and events.
 
 ```sh
-claude mcp add --transport http openagentmail https://your-worker.workers.dev/mcp \
+claude mcp add --transport http onflare-mail https://your-worker.workers.dev/mcp \
   --header "Authorization: Bearer <api-key>"
 ```
 
@@ -61,7 +61,7 @@ npm run typecheck
 
 ## AgentMail compatibility
 
-OpenAgentMail implements an independent AgentMail-compatible subset. Point the official TypeScript SDK at your deployment:
+Onflare Mail implements an independent AgentMail-compatible subset. Point the official TypeScript SDK at your deployment:
 
 ```ts
 import { AgentMailClient } from "agentmail";
@@ -75,7 +75,7 @@ const inbox = await client.inboxes.create({ username: "my-agent" });
 await client.inboxes.messages.send(inbox.inboxId, {
   to: ["user@example.com"],
   subject: "Hello",
-  text: "Sent through OpenAgentMail.",
+  text: "Sent through Onflare Mail.",
 });
 ```
 

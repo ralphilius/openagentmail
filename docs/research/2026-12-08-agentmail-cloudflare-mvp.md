@@ -243,13 +243,13 @@ Pros: pragmatic long-term architecture. Cons: more moving pieces than necessary 
 ## Critical risks and open questions
 
 1. **Cloudflare event subscription semantics.** The docs describe Email Sending events in detail, but one sentence is ambiguous about whether they apply to all sends or only sends to verified destination addresses. This must be verified empirically before delivery events are promised.[^cf-events]
-2. **Custom domains.** Cloudflare requires domains to use Cloudflare DNS and be onboarded in the same Cloudflare account. That is very different from AgentMail's model of returning DNS records for any customer domain. Multi-customer custom domains may be a poor fit unless users deploy openagentmail themselves or delegate zones/subdomains.
+2. **Custom domains.** Cloudflare requires domains to use Cloudflare DNS and be onboarded in the same Cloudflare account. That is very different from AgentMail's model of returning DNS records for any customer domain. Multi-customer custom domains may be a poor fit unless users deploy onflare-mail themselves or delegate zones/subdomains.
 3. **Catch-all topology.** Catch-all routing is apex-only. If inboxes use `agent@agents.example.com`, `agents.example.com` is technically a subdomain but can still be the apex of a zone only if delegated as its own zone; otherwise catch-all support is uncertain/unsupported. MVP should use the apex of a dedicated domain or validate the exact subdomain behavior early.
 4. **Identity/reputation.** A shared deployment domain means shared reputation. Abuse controls, rate limits, suppression handling, and tenant isolation are product requirements, not nice-to-haves.
 5. **Threading correctness.** RFC threading headers are necessary but insufficient because some clients omit or mangle them. A useful MVP can implement References/In-Reply-To plus subject/recipient heuristics, but exact behavior must be documented.
 6. **Reply extraction is hard to match.** A naive extractor can cover common plain-text quoting, but AgentMail's multilingual and HTML-aware extraction is a meaningful differentiator. Consider an incremental implementation.
 7. **API compatibility/legal surface.** Cloning resource names and wire shapes may aid migration, but copying documentation, branding, or proprietary implementation is not acceptable. "AgentMail-compatible subset" should mean clean-room implementation based on public API behavior, with no affiliation claim.
-8. **Name collision.** `openagentmail` is descriptive but potentially confusingly close to AgentMail. Trademark/brand risk should be consciously accepted or avoided before public launch.
+8. **Name collision.** `onflare-mail` is descriptive but potentially confusingly close to AgentMail. Trademark/brand risk should be consciously accepted or avoided before public launch.
 
 ## MVP acceptance criteria
 

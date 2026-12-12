@@ -44,7 +44,7 @@ describe("MCP endpoint", () => {
     const initialized = await postMcp(initialize);
     expect(initialized.status).toBe(200);
     const initializeResult = await readMcpJson(initialized) as { result?: { serverInfo?: { name?: string } } };
-    expect(initializeResult.result?.serverInfo?.name).toBe("openagentmail");
+    expect(initializeResult.result?.serverInfo?.name).toBe("onflare-mail");
 
     const ready = await postMcp(mcpBody("notifications/initialized"));
     expect([200, 202]).toContain(ready.status);

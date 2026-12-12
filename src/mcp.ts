@@ -26,15 +26,15 @@ function inboxPath(inboxId: string): string {
 }
 
 function createServer(callApi: McpApiCaller): McpServer {
-  const server = new McpServer({ name: "openagentmail", version: "0.1.0" });
+  const server = new McpServer({ name: "onflare-mail", version: "0.1.0" });
 
   server.registerTool("list_inboxes", {
-    description: "List OpenAgentMail inboxes.",
+    description: "List Onflare Mail inboxes.",
     inputSchema: z.object({}),
   }, async () => callApiTool(callApi, "/v0/inboxes"));
 
   server.registerTool("create_inbox", {
-    description: "Create an OpenAgentMail inbox.",
+    description: "Create an Onflare Mail inbox.",
     inputSchema: z.object({
       username: z.string().min(1).optional(),
       display_name: z.string().optional(),
@@ -99,7 +99,7 @@ function createServer(callApi: McpApiCaller): McpServer {
   }, async ({ inbox_id, thread_id }) => callApiTool(callApi, `${inboxPath(inbox_id)}/threads/${encodeURIComponent(thread_id)}`));
 
   server.registerTool("list_events", {
-    description: "List OpenAgentMail events.",
+    description: "List Onflare Mail events.",
     inputSchema: z.object({
       limit: z.number().int().min(1).max(100).optional(),
     }),

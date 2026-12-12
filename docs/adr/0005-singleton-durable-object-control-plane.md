@@ -1,6 +1,6 @@
 # Use a singleton SQLite Durable Object for the control plane
 
-OpenAgentMail replaces the D1 control plane with a singleton SQLite-backed Durable Object named `ControlPlane`. Per-Inbox Durable Objects still own mailbox-local state, R2 stores raw MIME and attachment bytes, and Queues carry asynchronous event, webhook, and delivery work.
+Onflare Mail replaces the D1 control plane with a singleton SQLite-backed Durable Object named `ControlPlane`. Per-Inbox Durable Objects still own mailbox-local state, R2 stores raw MIME and attachment bytes, and Queues carry asynchronous event, webhook, and delivery work.
 
 The original design used D1 for organization-level resources. The initial production Cloudflare account was already at its D1 database limit, and deleting unrelated databases was not acceptable. SQLite-backed Durable Objects are available on the Workers Free plan, so moving the small control plane into one strongly consistent object removes the extra database dependency without changing the public API.
 

@@ -65,7 +65,7 @@ async function parseSendRequest(c: { req: { json(): Promise<unknown> } }, inbox:
     return apiError(400, "invalid_json", "Request body must be valid JSON.");
   }
   if (input.track_opens === true) {
-    return apiError(501, "track_opens_unsupported", "Open tracking is not implemented by the OpenAgentMail MVP.", "Omit track_opens.");
+    return apiError(501, "track_opens_unsupported", "Open tracking is not implemented by the Onflare Mail MVP.", "Omit track_opens.");
   }
   const to = asArray(input.to);
   const cc = asArray(input.cc);
@@ -277,7 +277,7 @@ async function deliverWebhook(env: Env, deliveryId: string): Promise<"success" |
     "svix-id": String(event.event_id),
     "svix-timestamp": String(timestamp),
     "svix-signature": `v1,${signature}`,
-    "user-agent": "OpenAgentMail-Webhook/0.1",
+    "user-agent": "OnflareMail-Webhook/0.1",
   });
   for (const [name, value] of Object.entries(customHeaders)) headers.set(name, value);
   const now = nowIso();
@@ -634,13 +634,13 @@ app.get("/v0/events/:event_id", async (c) => {
 });
 
 app.all("/v0/*", (c) => {
-  return apiError(501, "unsupported_agentmail_operation", "This AgentMail operation is not implemented by OpenAgentMail.", "Use one of the documented supported endpoints.");
+  return apiError(501, "unsupported_agentmail_operation", "This AgentMail operation is not implemented by Onflare Mail.", "Use one of the documented supported endpoints.");
 });
 
 async function nestedApiCall(env: Env, ctx: ExecutionContext, authorization: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: unknown }> {
   const headers = new Headers({ authorization });
   if (init.body !== undefined) headers.set("content-type", "application/json");
-  const response = await app.fetch(new Request(`http://openagentmail.internal${path}`, {
+  const response = await app.fetch(new Request(`http://onflare-mail.internal${path}`, {
     method: init.method ?? "GET",
     headers,
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),

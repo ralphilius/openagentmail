@@ -1,6 +1,6 @@
-# OpenAgentMail
+# Onflare Mail
 
-OpenAgentMail is an API-first email system for AI agents. Its language centers on programmable inboxes and the conversations those inboxes send and receive.
+Onflare Mail is an API-first email system for AI agents. Its language centers on programmable inboxes and the conversations those inboxes send and receive.
 
 ## Language
 

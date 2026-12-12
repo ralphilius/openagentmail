@@ -102,7 +102,7 @@ export function authenticationResults(headers: Array<{ key: string; value: strin
 
 export function messageIdOrFallback(value: string | undefined): string {
   if (value?.includes("@")) return value.startsWith("<") ? value : `<${value}>`;
-  return `<${crypto.randomUUID()}@generated.openagentmail.local>`;
+  return `<${crypto.randomUUID()}@generated.onflare-mail.local>`;
 }
 
 export function validIsoDate(value: string | undefined, fallback: string): string {

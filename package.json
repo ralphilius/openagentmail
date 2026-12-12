@@ -1,5 +1,5 @@
 {
-  "name": "openagentmail",
+  "name": "onflare-mail",
   "version": "0.1.0",
   "private": true,
   "description": "Cloudflare-native, source-available programmable email inboxes for AI agents",
@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke:sdk": "node scripts/smoke-agentmail-sdk.mjs",
-    "deploy:local": "wrangler deploy --config wrangler.local.jsonc"
+    "deploy:local": "wrangler deploy --config wrangler.local.jsonc",
+    "prototype": "node prototype/serve.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

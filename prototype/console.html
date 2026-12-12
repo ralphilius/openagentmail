@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onflare — operator console</title>
+<meta name="description" content="Onflare builds open, self-hostable developer tools. First running service: mail — programmable email inboxes for AI agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --tube: #0d0a04;
+    --tube-deep: #070502;
+    --phosphor: #ffb000;
+    --phosphor-hi: #ffd97a;
+    --phosphor-dim: #c07f18;
+    --phosphor-ghost: #7a5410;
+    --line: #3a2c10;
+    --glow: rgba(255, 176, 0, .35);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--tube-deep);
+    color: var(--phosphor);
+    font-family: "VT323", "Courier New", ui-monospace, monospace;
+    font-size: 21px;
+    line-height: 1.32;
+    overflow: hidden;
+  }
+  ::selection { background: var(--phosphor); color: var(--tube-deep); }
+
+  /* ---- the tube ---- */
+  .crt {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(120% 90% at 50% 40%, var(--tube) 55%, var(--tube-deep) 100%);
+  }
+  /* scanlines + vignette: texture of the artifact itself */
+  .crt::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+    z-index: 30;
+  }
+  .crt::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(90% 75% at 50% 45%, transparent 60%, rgba(0,0,0,.5) 100%);
+    z-index: 31;
+  }
+
+  .lit { color: var(--phosphor); text-shadow: 0 0 6px var(--glow); }
+  .hi { color: var(--phosphor-hi); text-shadow: 0 0 8px var(--glow); }
+  .dim { color: var(--phosphor-dim); }
+  .ghost { color: var(--phosphor-ghost); }
+
+  /* ---- power-on ---- */
+  .poweron {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    background: var(--phosphor-hi);
+    transform: scaleY(.004);
+    opacity: 0;
+  }
+  .poweron.go { animation: crt-on .55s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes crt-on {
+    0% { transform: scaleY(.004); opacity: 1; filter: brightness(3); }
+    35% { transform: scaleY(.012); opacity: 1; }
+    100% { transform: scaleY(1.6); opacity: 0; filter: brightness(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .poweron.go { animation: none; }
+    * { animation-duration: .001s !important; transition-duration: .001s !important; }
+  }
+
+  /* ---- status bar ---- */
+  .statusbar {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1.5ch;
+    padding: .35rem 1.2rem;
+    border-bottom: 1px solid var(--line);
+    font-size: .95em;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .statusbar .seg { display: flex; gap: 2.5ch; }
+
+  /* ---- main grid ---- */
+  .grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(24ch, 30ch) 1fr;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+
+  /* ---- services panel ---- */
+  .services {
+    grid-row: 1;
+    border-right: 1px solid var(--line);
+    padding: .9rem 0 .9rem 1.2rem;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .panel-label {
+    font-size: .86em;
+    letter-spacing: .18em;
+    color: var(--phosphor-dim);
+    margin: 0 0 .7em;
+  }
+  table.svcs { border-collapse: collapse; width: calc(100% - 1.2rem); }
+  table.svcs td { padding: .1em .5ch .1em 0; vertical-align: baseline; }
+  .svc-row { cursor: pointer; }
+  .svc-row:hover td, .svc-row:focus-visible td { background: rgba(255,176,0,.1); }
+  .svc-row[aria-selected="true"] td { background: var(--phosphor); color: var(--tube-deep); text-shadow: none; }
+  .svc-row:focus-visible { outline: 1px dashed var(--phosphor); outline-offset: -1px; }
+  .detail h1 {
+    display: inline-block;
+    background: var(--phosphor);
+    color: var(--tube-deep);
+    text-shadow: none;
+    padding: 0 .7ch;
+    letter-spacing: .18em;
+  }
+  .dot { display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: var(--phosphor); box-shadow: 0 0 7px var(--glow); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .hollow { display: inline-block; width: .55em; height: .55em; border-radius: 50%; border: 1px solid var(--phosphor-ghost); }
+
+  /* ---- detail panel ---- */
+  .detail {
+    grid-row: 1;
+    grid-column: 2;
+    padding: .9rem 1.6rem 1rem;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .detail h1, .detail h2 {
+    font-size: 1em;
+    font-weight: 400;
+    letter-spacing: .18em;
+    margin: 1.3em 0 .5em;
+  }
+  .detail h2 { color: var(--phosphor-dim); }
+  .detail h1 { margin-top: 0; }
+  .detail p { margin: 0 0 .8em; max-width: 72ch; }
+  .kv { display: grid; grid-template-columns: 10ch 1fr; gap: 0 2ch; margin: 0 0 1em; }
+  .kv dt { color: var(--phosphor-dim); }
+  .kv dd { margin: 0; }
+  .pluslist { margin: 0 0 1em; padding: 0; list-style: none; }
+  .pluslist li::before { content: "+ "; color: var(--phosphor-dim); }
+  .warnlist { margin: 0 0 1em; padding: 0; list-style: none; }
+  .warnlist li::before { content: "! "; color: var(--phosphor-dim); }
+  .detail a { color: var(--phosphor-hi); text-decoration: underline; text-underline-offset: .2em; }
+  .detail a:hover, .detail a:focus-visible { background: var(--phosphor); color: var(--tube-deep); text-decoration: none; outline: none; text-shadow: none; }
+  .rule { border: none; border-top: 1px solid var(--line); margin: 1.2rem 0; }
+  pre.term {
+    margin: 0 0 1em;
+    font: inherit;
+    font-size: .9em;
+    line-height: 1.25;
+    overflow-x: auto;
+    color: var(--phosphor-dim);
+  }
+
+  /* ---- scrollback ---- */
+  .scrollback {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    padding: .5rem 1.2rem;
+    max-height: 7.2em;
+    overflow-y: auto;
+    font-size: .92em;
+    min-height: 3.2em;
+  }
+  .scrollback p { margin: 0; white-space: pre-wrap; }
+  .scrollback .echo::before { content: "$ "; color: var(--phosphor-dim); }
+
+  /* ---- input line ---- */
+  .inputline {
+    grid-column: 1 / -1;
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 1ch;
+    border-top: 1px solid var(--line);
+    padding: .45rem 1.2rem .55rem;
+  }
+  .deckspacer { grid-column: 1 / -1; height: 64px; display: flex; align-items: flex-start; padding: .5rem 1.2rem 0; font-size: .8em; color: var(--phosphor-ghost); letter-spacing: .06em; }
+  .inputline label { white-space: nowrap; }
+  .inputline input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--phosphor-hi);
+    font: inherit;
+    text-shadow: 0 0 6px var(--glow);
+    caret-color: var(--phosphor-hi);
+    padding: 0;
+  }
+  .inputline input::selection { background: var(--phosphor); color: var(--tube-deep); }
+
+  /* scrollbars, themed */
+  .detail::-webkit-scrollbar, .services::-webkit-scrollbar, .scrollback::-webkit-scrollbar { width: 8px; }
+  .detail::-webkit-scrollbar-thumb, .services::-webkit-scrollbar-thumb, .scrollback::-webkit-scrollbar-thumb { background: var(--line); }
+  .detail::-webkit-scrollbar-track, .services::-webkit-scrollbar-track, .scrollback::-webkit-scrollbar-track { background: transparent; }
+
+  /* ---- small screens: stacked document flow ---- */
+  @media (max-width: 860px) {
+    body { overflow: auto; font-size: 19px; }
+    .crt { position: static; min-height: 100vh; }
+    .crt::before, .crt::after { position: fixed; }
+    .grid { display: block; }
+    .services { border-right: none; border-bottom: 1px solid var(--line); padding-right: 1.2rem; overflow: visible; }
+    .detail { overflow: visible; }
+    .statusbar { font-size: .8em; flex-wrap: wrap; row-gap: .2em; }
+    .inputline { position: static; background: var(--tube-deep); }
+  }
+</style>
+</head>
+<body>
+<!--
+  THESIS: the umbrella is running infrastructure, not a pitch deck — the page is the operator
+  console of the onflare suite, refusing the hero-and-features marketing arrangement; you operate it.
+  OWN-WORLD: amber phosphor CRT (P3), strict monochrome with intensity hierarchy, VT323 bitmap type,
+  scanlines and vignette of a real tube, service tables and key-value readouts, a live command line.
+  STORY: the visitor sees one service running and two queued, selects mail for its spec sheet, reads
+  the position as system lore, and leaves through `open mail` or the docs link.
+  FIRST VIEWPORT: the full console — status bar, service table, detail pane, scrollback, prompt —
+  nothing outside the instrument; the primary action is the input line itself.
+  FORM: terminal operator console, position 7 of 7 in the grounded derivation, seed roll 47759
+  (draw: 7,1,4). Rut counterweight: dense operator grammar, not dark-neon marketing with mono costume.
+  FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the
+  verdict, and DESIGN.md — PROTOTYPE NOTE: throwaway variant A of 3; contract recorded for evaluation.
+-->
+<div class="crt" id="crt">
+  <div class="poweron" id="poweron"></div>
+
+  <header class="statusbar lit">
+    <span class="seg"><span class="hi">ONFLARE</span><span class="dim">operator console</span></span>
+    <span class="seg">
+      <span class="dim">host</span><span>onflare.dev</span>
+      <span class="dim">state</span><span class="hi">OPERATIONAL</span>
+      <span class="dim" id="clock" aria-hidden="true">--:--:--</span>
+    </span>
+  </header>
+
+  <div class="grid">
+    <nav class="services" aria-label="Services">
+      <p class="panel-label">SERVICES</p>
+      <table class="svcs">
+        <tbody id="svcRows">
+          <tr class="svc-row" data-svc="onflare" tabindex="0" aria-selected="true">
+            <td class="lit">onflare</td><td><span class="dot" aria-hidden="true"></span></td>
+            <td class="dim">running</td>
+          </tr>
+          <tr class="svc-row" data-svc="mail" tabindex="0" aria-selected="false">
+            <td class="lit">mail</td><td><span class="dot" aria-hidden="true"></span></td>
+            <td class="dim">running</td>
+          </tr>
+          <tr class="svc-row" data-svc="ghost1" tabindex="0" aria-selected="false">
+            <td class="ghost">▒▒▒▒▒▒</td><td><span class="hollow" aria-hidden="true"></span></td>
+            <td class="dim">queued</td>
+          </tr>
+          <tr class="svc-row" data-svc="ghost2" tabindex="0" aria-selected="false">
+            <td class="ghost">▒▒▒▒▒▒</td><td><span class="hollow" aria-hidden="true"></span></td>
+            <td class="dim">queued</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="panel-label" style="margin-top:1.6em">SUITE</p>
+      <p class="dim" style="font-size:.86em;margin:0">1 organization<br>1 deployment<br><span class="lit">2 services up</span><br>2 undisclosed</p>
+    </nav>
+
+    <main class="detail" id="detail" tabindex="-1"><!-- rendered by js --></main>
+
+    <div class="scrollback" id="scrollback" aria-live="polite"></div>
+
+    <form class="inputline" id="cmdform" autocomplete="off">
+      <label for="cmd" class="dim">visitor@onflare:~$</label>
+      <input id="cmd" name="cmd" type="text" spellcheck="false" autocapitalize="off"
+             aria-label="Console command input — type help" placeholder="">
+    </form>
+    <div class="deckspacer" aria-hidden="true">select: click or enter&ensp;·&ensp;type help for commands</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- service detail content ---------- */
+  var VIEWS = {
+    onflare: {
+      html:
+        '<h1>SYSTEM — ONFLARE</h1>' +
+        '<dl class="kv">' +
+        '<dt class="dim">what</dt><dd class="lit">open, self-hostable developer tools</dd>' +
+        '<dt class="dim">for</dt><dd class="lit">programs that act on your behalf — and the developers who run them</dd>' +
+        '<dt class="dim">how</dt><dd class="lit">every tool deploys onto your own cloud account, under the elastic-2.0 license</dd>' +
+        '</dl>' +
+        '<hr class="rule">' +
+        '<h2>POSITION</h2>' +
+        '<p class="lit">ownership. no service of ours sits in the path of your data. leaving means deleting a deployment, not negotiating an export.</p>' +
+        '<p class="lit">legibility. behavior that matters is discoverable in the source, not asserted in marketing.</p>' +
+        '<p class="lit">compatibility. where a workable interface exists, we implement it instead of inventing a parallel one.</p>' +
+        '<hr class="rule">' +
+        '<p class="dim">select a service at left, or type <span class="hi">help</span> below.</p>'
+    },
+    mail: {
+      html:
+        '<h1>SERVICE — MAIL (OPENAGENTMAIL)</h1>' +
+        '<dl class="kv">' +
+        '<dt class="dim">state</dt><dd class="hi">running</dd>' +
+        '<dt class="dim">rev</dt><dd class="lit">v0.1.0</dd>' +
+        '<dt class="dim">license</dt><dd class="lit">elastic-2.0</dd>' +
+        '<dt class="dim">docs</dt><dd><a href="/mail">https://onflare.dev/mail</a></dd>' +
+        '<dt class="dim">source</dt><dd><a href="https://github.com/ralphilius/openagentmail">github.com/ralphilius/openagentmail</a></dd>' +
+        '</dl>' +
+        '<p class="lit">programmable email inboxes for AI agents. agents send and receive ordinary internet email through inboxes your deployment controls.</p>' +
+        '<h2>CAPABILITIES</h2>' +
+        '<ul class="pluslist lit">' +
+        '<li>api-key-authenticated inboxes</li>' +
+        '<li>inbound via cloudflare email routing</li>' +
+        '<li>outbound + replies via cloudflare email service</li>' +
+        '<li>message and thread apis</li>' +
+        '<li>signed raw-message + attachment downloads</li>' +
+        '<li>events + signed webhooks</li>' +
+        '<li>remote mcp endpoint</li>' +
+        '<li>agentmail-compatible /v0 api subset</li>' +
+        '</ul>' +
+        '<h2>DEPLOY</h2>' +
+        '<p class="lit">one cloudflare worker + email routing, on your own cloudflare account. deploy button in the repo, or wrangler directly.</p>' +
+        '<pre class="term">claude mcp add --transport http openagentmail \\\n  https://your-worker.workers.dev/mcp \\\n  --header "Authorization: Bearer &lt;api-key&gt;"</pre>' +
+        '<h2>KNOWN LIMITS</h2>' +
+        '<ul class="warnlist lit">' +
+        '<li>single organization + single deployment domain</li>' +
+        '<li>no drafts, search, imap/smtp, or console interface yet</li>' +
+        '<li>cloudflare free plans restrict outbound recipients</li>' +
+        '</ul>' +
+        '<p class="dim">type <span class="hi">open mail</span> to leave this console for the product page.</p>'
+    },
+    ghost1: { html: ghostHtml() },
+    ghost2: { html: ghostHtml() }
+  };
+  function ghostHtml() {
+    return '<h1>SERVICE — ▒▒▒▒▒▒</h1>' +
+      '<dl class="kv">' +
+      '<dt class="dim">state</dt><dd class="dim">queued</dd>' +
+      '<dt class="dim">identity</dt><dd class="dim">undisclosed</dd>' +
+      '</dl>' +
+      '<p class="dim">agents need more than mailboxes. further primitives are in development and join this table as they ship.</p>' +
+      '<p class="dim">no dates are committed on this console.</p>';
+  }
+
+  var detail = document.getElementById("detail");
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".svc-row"));
+  var current = "onflare";
+
+  function select(name, focusDetail) {
+    current = name;
+    rows.forEach(function (r) { r.setAttribute("aria-selected", r.dataset.svc === name ? "true" : "false"); });
+    detail.innerHTML = VIEWS[name].html;
+    detail.scrollTop = 0;
+    if (focusDetail) detail.focus({ preventScroll: true });
+  }
+  rows.forEach(function (r) {
+    function act() { select(r.dataset.svc, false); }
+    r.addEventListener("click", act);
+    r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+  });
+  select("onflare", false);
+
+  /* ---------- clock ---------- */
+  var clock = document.getElementById("clock");
+  function tick() {
+    var d = new Date();
+    clock.textContent =
+      String(d.getUTCHours()).padStart(2, "0") + ":" +
+      String(d.getUTCMinutes()).padStart(2, "0") + ":" +
+      String(d.getUTCSeconds()).padStart(2, "0") + " utc";
+  }
+  tick(); setInterval(tick, 1000);
+
+  /* ---------- scrollback + commands ---------- */
+  var sb = document.getElementById("scrollback");
+  function print(text, cls) {
+    var p = document.createElement("p");
+    p.className = cls || "lit";
+    p.textContent = text;
+    sb.appendChild(p);
+    sb.scrollTop = sb.scrollHeight;
+  }
+  function printLines(lines, cls) { lines.forEach(function (l) { print(l, cls); }); }
+
+  var HELPTEXT = [
+    "commands:",
+    "  help        this list",
+    "  about       what onflare is",
+    "  ls          service table",
+    "  show mail   mail service spec",
+    "  open mail   leave for https://onflare.dev/mail",
+    "  deploy      where deployment starts",
+    "  license     how the code is licensed",
+    "  clear       clear this scrollback"
+  ];
+
+  var CMDS = {
+    help: function () { printLines(HELPTEXT, "dim"); },
+    about: function () {
+      printLines([
+        "onflare — open, self-hostable developer tools.",
+        "primitives for programs that act on your behalf.",
+        "deployed to your cloud account. source you can read.",
+        "no service of ours in the path of your data."
+      ]);
+    },
+    ls: function () {
+      printLines([
+        "name      state      rev",
+        "onflare   running    —",
+        "mail      running    v0.1.0",
+        "▒▒▒▒▒▒    queued     undisclosed",
+        "▒▒▒▒▒▒    queued     undisclosed"
+      ]);
+    },
+    "show mail": function () { select("mail", false); print("detail pane ← mail spec", "dim"); },
+    mail: function () { CMDS["show mail"](); },
+    "open mail": function () { print("resolving https://onflare.dev/mail …", "dim"); setTimeout(function () { location.href = "/mail"; }, 450); },
+    deploy: function () { printLines(["deployment starts in the repo:", "  https://github.com/ralphilius/openagentmail", "one worker + email routing, on your own cloudflare account."]); },
+    license: function () { print("elastic license 2.0 — read, audit, modify, self-host. not a service resale license."); },
+    clear: function () { sb.innerHTML = ""; }
+  };
+
+  var form = document.getElementById("cmdform");
+  var input = document.getElementById("cmd");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var raw = input.value.trim().toLowerCase().replace(/\s+/g, " ");
+    input.value = "";
+    if (!raw) return;
+    print(raw, "echo");
+    var fn = CMDS[raw];
+    if (fn) fn();
+    else print("unknown command: " + raw + " — type help", "dim");
+  });
+
+  /* focus the prompt with any typing outside inputs is unnecessary —
+     the input is always visible; autofocus on desktop only */
+  if (window.matchMedia("(min-width: 861px)").matches) input.focus();
+
+  /* ---------- power-on + boot transcript ---------- */
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var boot = [
+    "onflare console — cold start",
+    "checking deployment ................ ok",
+    "mounting /products ................. ok",
+    "2 services running, 2 queued",
+    "type help"
+  ];
+  function runBoot() {
+    if (reduced) { printLines(boot, "dim"); return; }
+    var i = 0;
+    (function step() {
+      if (i < boot.length) { print(boot[i], "dim"); i++; setTimeout(step, i === 1 ? 240 : 140); }
+    })();
+  }
+  if (reduced) { runBoot(); }
+  else {
+    var po = document.getElementById("poweron");
+    po.classList.add("go");
+    setTimeout(runBoot, 420);
+    setTimeout(function () { po.remove(); }, 900);
+  }
+})();
+</script>
+<script src="/switcher.js"></script>
+</body>
+</html>
